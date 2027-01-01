@@ -106,6 +106,16 @@ ElementTree.parse(sys.argv[1] + "/favicon.svg")
 END
 }
 
+# A word with an ampersand in it does not spoil the drawing.
+ampersand()
+{
+  mkdir "$dir/copy" &&
+    cp -R art fonts static tools style.css "$dir/copy" &&
+    sed 's/DNS in the wild/Bits \& bobs/' tools/draw >"$dir/copy/tools/draw" &&
+    "$dir/copy/tools/draw" "$dir/amp" &&
+    has 'Bits &amp; bobs' "$dir/amp/index.html"
+}
+
 site=$dir/site
 check 'the site is made' tools/draw "$site"
 check 'it comes out the same again' tools/draw "$dir/again"
@@ -114,6 +124,7 @@ check 'every site is linked, for people and for robots' links
 check 'every label has its note' notes
 check 'every file asked for is there' files
 check 'the drawings are well-formed' wellformed
+check 'an ampersand in a note is escaped' ampersand
 check 'no page has a script' lacks '<script| on[a-z]+=' "$site/index.html"
 check 'nothing that the policy would block' \
   lacks '<style|[[:space:]]style=|javascript:|data:' "$site/index.html"
