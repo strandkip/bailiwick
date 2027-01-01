@@ -30,7 +30,7 @@
 # calls matters. The random numbers start from fixed seeds, so the same
 # source always makes the same drawing.
 
-import math, random, re, shutil, sys
+import base64, hashlib, math, random, re, shutil, sys
 from html import escape
 from pathlib import Path
 
@@ -1631,10 +1631,23 @@ def ink(svg):
     return re.sub(r"<text(?![^>]*fill=)", '<text fill="#2b3038"', svg)
 
 
+# A phone would show a note only as it left for the site, so a note is for
+# a pointer that can rest on a label.
 def scheme():
-    return "".join(
+    return "@media (hover: hover) and (pointer: fine) {\n%s}\n" % "".join(
         f"#b-{k}:hover~#c-{k},#b-{k}:focus-within~#c-{k}{{opacity:1}}\n"
         for k, *_ in NOTES
+    )
+
+
+STYLE = (TOP / "style.css").read_text(encoding="utf-8") + scheme()
+
+
+# The policy allows the one stylesheet that is in the page, by its hash.
+def policy(text):
+    digest = hashlib.sha256(STYLE.encode()).digest()
+    return text.replace(
+        "@STYLE@", f"'sha256-{base64.b64encode(digest).decode()}'"
     )
 
 
@@ -1657,7 +1670,7 @@ def page():
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="alternate" type="text/plain" title="For robots" href="/llms.txt">
 <link rel="preload" as="font" type="font/woff2" href="/fonts/latin-400-normal.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
+<style>{STYLE}</style>
 </head>
 <body>
 <main class="map">
@@ -1715,13 +1728,13 @@ def main():
     put("index.html", page())
     put("404.html", lost())
     put("llms.txt", robots())
-    put("style.css", (TOP / "style.css").read_text() + scheme())
+    put("style.css", STYLE)
     put(
         "favicon.svg",
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 26 308 308">{arms("f",False)}</svg>\n',
     )
     for f in sorted((TOP / "static").iterdir()):
-        shutil.copyfile(f, out / f.name)
+        put(f.name, policy(f.read_text(encoding="utf-8")))
     for f in sorted((TOP / "fonts").iterdir()):
         shutil.copyfile(f, out / "fonts" / f.name)
 

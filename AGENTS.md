@@ -39,9 +39,13 @@ before changing how anything looks.
 - Look at the page before saying that it is right, at 390 by 664, 390 by
   844, 820 by 1180 and 1440 by 900, and hover over each label. The tests
   know whether links and ids match, not whether a label covers a tree.
+- The page carries its stylesheet, since without one it is far too big and
+  shows every note, as a Safari once did. `tools/draw` puts the
+  stylesheet's hash in the Content-Security-Policy.
 - No scripts, and no `style` attributes: the Content-Security-Policy
   refuses both. Nothing is fetched from anyone else.
-- Notes need a pointer. On a phone, a tap goes to the site.
+- Notes need a pointer that can hover. On a phone, a tap goes to the
+  site, and a note would show only as the page left.
 - Python, although scripts here are usually POSIX sh, because the drawing
   is geometry. Standard library only. Format it with black, `-l 78`.
 
