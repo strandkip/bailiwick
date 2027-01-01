@@ -1,0 +1,11 @@
+# What this repository is and where it stands, for its GitHub
+# description and topics and for https://github.com/strandkip. Keep it
+# true: change it in the same pull request as the work that changes it.
+# The keys are described in tools/profile in strandkip/conventions.
+rank: 74
+description: Bailiwick College, a front door for a family of web sites about the DNS.
+state: live
+homepage: https://bailiwickcollege.org
+agents: A drawing of a college whose buildings link to web sites about
+agents: the DNS. https://bailiwickcollege.org/llms.txt has the same links
+agents: in plain words.

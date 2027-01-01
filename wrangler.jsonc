@@ -1,0 +1,17 @@
+// Bailiwick College on Cloudflare Workers: static files and no code.
+// docs/setup.md says how it was first deployed, and why the domain is
+// not named here.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "bailiwick",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"send_metrics": false,
+	"observability": { "enabled": false },
+	// Made by `make`.
+	"assets": {
+		"directory": "./public",
+		"not_found_handling": "404-page"
+	}
+}
