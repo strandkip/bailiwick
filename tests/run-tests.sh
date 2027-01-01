@@ -89,6 +89,20 @@ notes()
   done
 }
 
+# The icon for browsers that take no SVG: a directory of three pictures.
+icon()
+{
+  [ "$(od -An -tx1 -N6 "$site/favicon.ico" | tr -d ' \n')" = 000001000300 ]
+}
+
+# The picture for a link to the site is named in full, and is there.
+preview()
+{
+  has 'property="og:image" content="https://bailiwickcollege.org/preview.jpg"' \
+    "$site/index.html" &&
+    [ "$(od -An -tx1 -N3 "$site/preview.jpg" | tr -d ' \n')" = ffd8ff ]
+}
+
 # The page's style is in the page, and the policy has its hash.
 policy()
 {
@@ -150,6 +164,8 @@ check 'the pages ask nobody else for anything' \
 check 'the policy allows the style in the page' policy
 check 'no note for a finger' has '@media (hover: hover) and (pointer: fine) {' \
   "$site/index.html"
+check 'the icon is an icon' icon
+check 'a link to the site has a picture' preview
 check 'the headers are there' has Content-Security-Policy "$site/_headers"
 check 'the gate says Porter' has '>PORTER<' "$site/index.html"
 

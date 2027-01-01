@@ -19,6 +19,10 @@ before changing how anything looks.
   scene in the order it is painted, and the pages.
 - `style.css`: the stylesheet. `static/`: copied as they are, except that
   `tools/draw` fills in `@STYLE@` in `_headers`.
+- `tools/icons.cjs`: makes the icons and `static/preview.jpg`, the picture
+  that goes with a link in a message, from what is in `public/`. Run it by
+  hand when the drawing or `badge()` in `tools/draw` changes: nothing
+  notices if you forget.
 - `art/`: gulls, copied unchanged from strandkip/private's masters by way
   of miromiro, tieke, rootchanges and www. Change them there first.
 - `fonts/`: EB Garamond, from `@fontsource/eb-garamond` 6.0.3.
