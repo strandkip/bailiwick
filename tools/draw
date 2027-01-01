@@ -1413,7 +1413,8 @@ def tl(
         o += "".join(
             f'<a href="{u}">{t_}</a>' for (_, u), t_ in zip(sites, rows)
         )
-    return f'<g id="b-{head.lower()}">{o}</g>'
+    slug = re.sub("[^a-z]+", "-", head.lower())
+    return f'<g id="b-{slug}">{o}</g>'
 
 
 A = lambda u, s_: f'<a href="{u}" tabindex="-1" aria-hidden="true">{s_}</a>'
