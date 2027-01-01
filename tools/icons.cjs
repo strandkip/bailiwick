@@ -18,11 +18,13 @@
 // distribute it for any purpose without restriction. The disclaimer
 // above applies to it too.
 //
-// Makes static/favicon.ico and static/apple-touch-icon.png from the
-// favicon.svg that tools/draw made. They are for browsers that do not
-// take an SVG, and for a phone's home screen. Run by hand when badge() in
-// tools/draw changes: `make && node tools/icons.cjs`. It needs
-// Playwright and its Chromium, which nothing else here does.
+// Makes, from what tools/draw put in public/, the pictures that have to
+// be pixels: static/favicon.ico, for browsers that do not take an SVG;
+// static/apple-touch-icon.png, for a phone's home screen; and
+// static/preview.jpg, for a link to the site in a message. Run by hand
+// when the drawing or badge() in tools/draw changes:
+// `make && node tools/icons.cjs && make`. It needs Playwright and its
+// Chromium, which nothing else here does.
 
 const { readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -65,6 +67,23 @@ function ico(images) {
 	return Buffer.concat([head, ...images.map(([, data]) => data)]);
 }
 
+// The page as it is, in the shape that previews have.
+async function preview(browser) {
+	const site = "https://bailiwickcollege.org";
+	const page = await browser.newPage({
+		viewport: { width: 1200, height: 630 },
+	});
+	await page.route("**/*", (route) => {
+		const path = new URL(route.request().url()).pathname;
+		return route.fulfill({
+			path: join(top, "public", path === "/" ? "index.html" : path),
+		});
+	});
+	await page.goto(site);
+	await page.evaluate(() => document.fonts.ready);
+	return page.screenshot({ type: "jpeg", quality: 85 });
+}
+
 (async () => {
 	const browser = await chromium.launch();
 	const images = [];
@@ -75,5 +94,6 @@ function ico(images) {
 		join(top, "static/apple-touch-icon.png"),
 		await png(browser, 180, 16, "#f6f0e0"),
 	);
+	writeFileSync(join(top, "static/preview.jpg"), await preview(browser));
 	await browser.close();
 })();
