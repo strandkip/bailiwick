@@ -1734,7 +1734,9 @@ def main():
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 26 308 308">{arms("f",False)}</svg>\n',
     )
     for f in sorted((TOP / "static").iterdir()):
-        put(f.name, policy(f.read_text(encoding="utf-8")))
+        shutil.copyfile(f, out / f.name)
+    headers = (TOP / "static/_headers").read_text(encoding="utf-8")
+    put("_headers", policy(headers))
     for f in sorted((TOP / "fonts").iterdir()):
         shutil.copyfile(f, out / "fonts" / f.name)
 

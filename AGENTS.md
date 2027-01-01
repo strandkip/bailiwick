@@ -17,8 +17,8 @@ before changing how anything looks.
   git. At the top are `SITES`, `LABELS` and `NOTES`, which hold every
   word and link; then the camera, the materials, each building, the
   scene in the order it is painted, and the pages.
-- `style.css`: the stylesheet. `static/`: copied as they are, `_headers`
-  included.
+- `style.css`: the stylesheet. `static/`: copied as they are, except that
+  `tools/draw` fills in `@STYLE@` in `_headers`.
 - `art/`: gulls, copied unchanged from strandkip/private's masters by way
   of miromiro, tieke, rootchanges and www. Change them there first.
 - `fonts/`: EB Garamond, from `@fontsource/eb-garamond` 6.0.3.
