@@ -92,7 +92,7 @@ notes()
 # The drawings are well-formed XML, and no id is used twice.
 wellformed()
 {
-  python3 - "$site" <<'END'
+  python3 - "$1" <<'END'
 import re, sys
 from xml.etree import ElementTree
 
@@ -106,14 +106,17 @@ ElementTree.parse(sys.argv[1] + "/favicon.svg")
 END
 }
 
-# A word with an ampersand in it does not spoil the drawing.
+# Ampersands in a label and a note do not spoil the drawing.
 ampersand()
 {
   mkdir "$dir/copy" &&
     cp -R art fonts static tools style.css "$dir/copy" &&
-    sed 's/DNS in the wild/Bits \& bobs/' tools/draw >"$dir/copy/tools/draw" &&
+    sed -e 's/DNS in the wild/Bits \& bobs/' -e 's/"Laboratory"/"Lab \& Co"/' \
+      tools/draw >"$dir/copy/tools/draw" &&
     "$dir/copy/tools/draw" "$dir/amp" &&
-    has 'Bits &amp; bobs' "$dir/amp/index.html"
+    has 'Bits &amp; bobs' "$dir/amp/index.html" &&
+    has 'LAB &amp; CO' "$dir/amp/index.html" &&
+    wellformed "$dir/amp"
 }
 
 site=$dir/site
@@ -123,8 +126,8 @@ check 'and is the same' diff -r "$site" "$dir/again"
 check 'every site is linked, for people and for robots' links
 check 'every label has its note' notes
 check 'every file asked for is there' files
-check 'the drawings are well-formed' wellformed
-check 'an ampersand in a note is escaped' ampersand
+check 'the drawings are well-formed' wellformed "$site"
+check 'an ampersand in a label or a note is escaped' ampersand
 check 'no page has a script' lacks '<script| on[a-z]+=' "$site/index.html"
 check 'nothing that the policy would block' \
   lacks '<style|[[:space:]]style=|javascript:|data:' "$site/index.html"
