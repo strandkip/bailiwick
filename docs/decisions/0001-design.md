@@ -21,7 +21,8 @@ one site. It is modelled on a Cambridge college.
   line of its own.
 - **Humour.** Quiet, and never explained on the page. The remarks are in
   the notes that appear under a pointer. No sign about the grass.
-- **Small things.** A bronze strandkip stands in first court. Punts are
+- **Small things.** A DH.82A Tiger Moth is parked by the windmill, where
+  a wide window shows it. A bronze strandkip stands in first court. Punts are
   moored by the landing stage, and one is being punted, by somebody who is
   holding the pole. There are old trees, but not too many.
 - **Screens.** One view for all of them. A phone shows the college, and a
