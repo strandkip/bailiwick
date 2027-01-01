@@ -1,0 +1,27 @@
+/*
+ * The site's stylesheet. tools/draw adds a rule for each note at the end.
+ *
+ * --w is how wide the college is: as wide as the window, but never so
+ * wide that it is taller than the window. The drawing goes on past its
+ * own edges on both sides, so a wider window shows more fen.
+ */
+@font-face { font-family: G; font-weight: 400; font-style: normal; font-display: swap; src: url(/fonts/latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF }
+@font-face { font-family: G; font-weight: 400; font-style: normal; font-display: swap; src: url(/fonts/latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F }
+@font-face { font-family: G; font-weight: 400; font-style: italic; font-display: swap; src: url(/fonts/latin-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F }
+
+body { margin: 0; background: #dfe1c4; color: #2b3038; color-scheme: light; font: 18px/1.5 G, Georgia, serif }
+text { font-family: G, Georgia, serif }
+.map { position: relative; height: 100vh; height: 100svh; min-height: 420px; overflow: hidden; --w: min(100vw, 60.13vh) }
+@supports (height: 1svh) { .map { --w: min(100vw, 60.13svh) } }
+.plan { display: block; width: var(--w); height: auto; margin: 0 auto; overflow: visible }
+.map h1 { margin: 0; font-weight: normal; pointer-events: none }
+.title { position: absolute; top: 0; left: calc(50% - var(--w) / 2); width: var(--w) }
+.card { opacity: 0; pointer-events: none; transition: opacity .15s }
+@media (min-aspect-ratio: 1/1) {
+	.map { --w: 66vh }
+	.plan { margin-top: -7vh }
+	.title { left: 0; width: min(44vw, 66vh) }
+}
+@media (prefers-reduced-motion: reduce) { .card { transition: none } }
+.lost { padding: 2em; text-align: center }
+.lost a { color: inherit }

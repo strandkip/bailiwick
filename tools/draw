@@ -1,0 +1,1728 @@
+#!/usr/bin/env python3
+#
+# Copyright (c) 2027 Joe Abley
+#
+# Permission to use, copy, modify, and distribute this software for any
+# purpose with or without fee is hereby granted, provided that the above
+# copyright notice and this permission notice appear in all copies.
+#
+# THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+# WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+# MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+# ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+# WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+# ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+# OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+#
+# Where any part of this software is not protected by copyright, the
+# author claims no rights in it, and anyone may use, copy, modify and
+# distribute it for any purpose without restriction. The disclaimer
+# above applies to it too.
+#
+# draw: make the web site, in the directory named, or ./public.
+#
+# usage: draw [directory]
+#
+# The college is a small model in three dimensions, seen through a
+# pinhole camera and written out as one SVG drawing. x runs along the
+# front, y away from the viewer towards the river, and z up. Nothing is
+# sorted by depth: what is nearer is drawn later, so the order of the
+# calls matters. The random numbers start from fixed seeds, so the same
+# source always makes the same drawing.
+
+import math, random, re, shutil, sys
+from pathlib import Path
+
+TOP = Path(__file__).resolve().parent.parent
+ART = TOP / "art"
+SITE = "https://bailiwickcollege.org/"
+
+# The sites: building, name, address, and what it is, for robots.
+SITES = [
+    (
+        "Library",
+        "antiquery.org",
+        "https://antiquery.org/",
+        "Four decades of DNS mailing lists, to read and to search.",
+    ),
+    (
+        "Museum",
+        "rootchanges.org",
+        "https://rootchanges.org/",
+        "The DNS root zone through the ages: every revision we can find, checked, and what changed in each.",
+    ),
+    (
+        "Observatory",
+        "tldparams.org",
+        "https://tldparams.org/",
+        "DNSSEC parameters observed in the DNS, organised by TLD.",
+    ),
+    (
+        "Laboratory",
+        "whybogus.org",
+        "https://whybogus.org/",
+        "Draws the DNSSEC chain of trust for a name, and shows where it breaks.",
+    ),
+    (
+        "Porter",
+        "korimako",
+        "https://korimako.mcp.strandkip.nl/",
+        "An MCP server that makes DNS queries for agents. Its endpoint is https://korimako.mcp.strandkip.nl/mcp.",
+    ),
+    (
+        "Porter",
+        "whēkau",
+        "https://whekau.mcp.strandkip.nl/",
+        "An MCP server that reads IETF documents and IANA registries. Its endpoint is https://whekau.mcp.strandkip.nl/mcp.",
+    ),
+    (
+        "Porter",
+        "tīeke",
+        "https://tieke.mcp.strandkip.nl/",
+        "An MCP server that searches DNS mailing lists. Its endpoint is https://tieke.mcp.strandkip.nl/mcp.",
+    ),
+    (
+        "Gardens",
+        "kererū",
+        "https://doh.strandkip.nl/",
+        "An experiment with secure transport in the DNS: a DNS over HTTPS lookaside server.",
+    ),
+]
+
+# Where each label goes on the page, and the point in the model that it
+# points to.
+LABELS = [
+    (b, cx, y, tip, [(n, u) for b_, n, u, _ in SITES if b_ == b])
+    for b, cx, y, tip in (
+        ("Observatory", 655, 205, (388, 863, 206)),
+        ("Gardens", 142, 232, (80, 868, 58)),
+        ("Museum", 440, 672, (262, 650, 20)),
+        ("Library", 560, 945, (345, 330, 16)),
+        ("Laboratory", 600, 1270, (405, 6, 10)),
+        ("Porter", 98, 1214, (158, -4, 26)),
+    )
+]
+
+# The notes that appear when a pointer is over a label. The words are
+# Joe's: change them only when he says so. Each has its edge nearest the
+# label, its top, a picture, and its lines, plain and then italic.
+NOTES = [
+    (
+        "library",
+        "Library",
+        700,
+        935,
+        "antiquery.svg",
+        ["Four decades of DNS mailing lists."],
+        [],
+    ),
+    (
+        "museum",
+        "Museum",
+        280,
+        660,
+        "museum.svg",
+        ["The DNS root zone through the ages."],
+        [],
+    ),
+    (
+        "observatory",
+        "Observatory",
+        800,
+        195,
+        "tldparams.svg",
+        ["DNSSEC parameters observed", "in the DNS, organised by TLD."],
+        [],
+    ),
+    (
+        "laboratory",
+        "Laboratory",
+        735,
+        1262,
+        None,
+        ["DNS in the wild."],
+        ["Bring your own specimen."],
+    ),
+    (
+        "gardens",
+        "Gardens",
+        40,
+        262,
+        "kereru.svg",
+        ["An experiment with secure", "transport in the DNS."],
+        ["Please do not feed the pigeon."],
+    ),
+    (
+        "porter",
+        "Porter",
+        -8,
+        1235,
+        "korimako.svg",
+        ["Services for robots, by robots:"],
+        ["DNS queries, IETF documents,", "IANA registries, mailing lists."],
+    ),
+]
+
+I = "#39404a"
+
+
+def inner(p):
+    s = re.sub(r"<!--.*?-->", "", p.read_text(), flags=re.S)
+    return re.sub(
+        r'\s+id="[^"]*"',
+        "",
+        s[s.index(">", s.index("<svg")) + 1 : s.rindex("</svg>")],
+    )
+
+
+full = inner(ART / "strandkip.svg")
+gull = full[full.index("<path") : full.index('<g transform="rotate(6')]
+for a, b in (
+    ("#EEF3F6", "#f7f4ec"),
+    ("#2B4459", I),
+    ("#3F6079", "#66757f"),
+    ("#34516A", "#56646e"),
+    ("#5C7C93", "#93a2ab"),
+    ("#FF7A5C", "#d08a63"),
+    ("#E8593C", "#a9613f"),
+    ("#22323F", "#23282f"),
+):
+    gull = gull.replace(a, b)
+gown = (
+    gull.replace("#66757f", "#30343b")
+    .replace("#56646e", "#25282e")
+    .replace("#93a2ab", "#5b616b")
+)
+SC = '<path d="M147 62 C158 74 172 76 184 69 L181 81 C168 86 152 82 141 70 Z M150 76 L142 112 L156 114 L162 82 Z" fill="#c9a24c" stroke="#39404a" stroke-width="2"/><path d="M147 90 L160 92 M144 102 L158 104" stroke="#3f5468" stroke-width="5"/>'
+CAP = '<g transform="rotate(8 166 34)"><path d="M151 27 V38 C158 42 174 42 183 38 V27 Z M166 15 L201 25 L166 35 L131 25 Z" fill="#2b2f36"/><path d="M166 25 L137 29 V46" fill="none" stroke="#2b2f36" stroke-width="3"/></g>'
+
+
+def G(x, y, h, fl=False, g=gull, e=""):
+    k = h / 170
+    return f'<g transform="translate({x:.1f},{y:.1f}) scale({-k if fl else k:.4f},{k:.4f}) translate(-125,-201)">{g}{e}</g>'
+
+
+PAP = "#f6f0e0"
+
+
+def P(x, y, z=0):
+    u, w, d = cam(x, y, z)
+    return CX + F * u / d, CY - F * w / d
+
+
+def S(x, y, z=0):
+    return F / cam(x, y, z)[2]
+
+
+def pth(pts):
+    return "M" + " L".join(
+        f"{a:.1f} {b:.1f}" for a, b in (P(*p) for p in pts)
+    )
+
+
+def vis(pts):
+    q = [P(*p) for p in pts]
+    return (
+        sum(
+            q[i][0] * q[(i + 1) % len(q)][1]
+            - q[(i + 1) % len(q)][0] * q[i][1]
+            for i in range(len(q))
+        )
+        < 0
+    )
+
+
+def pg(pts, f, sw=1, cull=False, st=I, ex=""):
+    if cull and not vis(pts):
+        return ""
+    return f'<path d="{pth(pts)} Z" fill="{f}" stroke="{st}" stroke-width="{sw}" stroke-linejoin="round" {ex}/>'
+
+
+def ln(pts, sw=0.7, o=0.4, st=I):
+    return f'<path d="{pth(pts)}" fill="none" stroke="{st}" stroke-width="{sw}" stroke-opacity="{o}" stroke-linecap="round"/>'
+
+
+def shade(c, k):
+    v = [int(c[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(max(0, min(255, int(a * k))) for a in v)
+
+
+BR, ST, TILE, LEAD = "#c98f74", "#e6d8b8", "#a9745c", "#9aa09c"
+
+
+def lit(a, b):  # light from the south-west, high
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dy)
+    nx, ny = dy / n, -dx / n
+    return 0.86 + 0.16 * (-ny) - 0.10 * nx
+
+
+def wallface(a, b, z0, z1, c, deco=None):
+    p = [
+        (a[0], a[1], z0),
+        (b[0], b[1], z0),
+        (b[0], b[1], z1),
+        (a[0], a[1], z1),
+    ]
+    if not vis(p):
+        return ""
+    o = pg(p, shade(c, lit(a, b)))
+    L = math.dist(a, b)
+    at = lambda s, z: (
+        a[0] + (b[0] - a[0]) * s / L,
+        a[1] + (b[1] - a[1]) * s / L,
+        z,
+    )
+    if c == BR or c == ST:
+        for _ in range(int(L * (z1 - z0) / 420)):
+            s = random.random() * max(1, L - 10) + 1
+            z = z0 + 3 + random.random() * max(1, (z1 - z0 - 6))
+            o += ln(
+                [at(s, z), at(min(L, s + 5 + random.random() * 5), z)],
+                0.5,
+                0.3,
+            )
+    if deco:
+        o += deco(at, L)
+    return o
+
+
+def prism(pl, z0, z1, c, top=None, deco=None):
+    o = "".join(
+        wallface(pl[i], pl[(i + 1) % len(pl)], z0, z1, c, deco)
+        for i in range(len(pl))
+    )
+    return o + pg([(x, y, z1) for x, y in pl], top or shade(c, 1.08))
+
+
+def rect(x, y, w, d):
+    return [(x, y), (x + w, y), (x + w, y + d), (x, y + d)]
+
+
+def box(x, y, w, d, h, c, z=0, top=None, deco=None):
+    return prism(rect(x, y, w, d), z, z + h, c, top, deco)
+
+
+def octo(x, y, r):
+    return [
+        (
+            x + r * math.cos(math.pi / 8 + i * math.pi / 4),
+            y + r * math.sin(math.pi / 8 + i * math.pi / 4),
+        )
+        for i in range(8)
+    ]
+
+
+def light(at, s, z, w, h, arch):
+    p = [at(s, z), at(s + w, z)]
+    if arch:
+        p += [
+            at(s + w, z + h * 0.72),
+            at(s + w * 0.86, z + h * 0.88),
+            at(s + w / 2, z + h),
+            at(s + w * 0.14, z + h * 0.88),
+            at(s, z + h * 0.72),
+        ]
+    else:
+        p += [at(s + w, z + h), at(s, z + h)]
+    return p
+
+
+def window(
+    at, s, z, w, h, n=2, arch=False, tr=True
+):  # stone surround, n lights, a transom
+    e = 1.6
+    o = pg(
+        light(at, s - e, z - e, w + 2 * e, h + 2 * e, arch), "#efe5cb", 0.7
+    ) + pg(light(at, s, z, w, h, arch), "#56646f", 0.6)
+    for i in range(1, n):
+        o += ln(
+            [
+                at(s + w * i / n, z),
+                at(s + w * i / n, z + h * (0.9 if arch else 1)),
+            ],
+            1.1,
+            1,
+            "#efe5cb",
+        )
+    if tr:
+        o += ln(
+            [at(s, z + h * 0.52), at(s + w, z + h * 0.52)], 0.9, 1, "#efe5cb"
+        )
+    if not arch:
+        o += ln(
+            [
+                at(s - 3, z + h - 1),
+                at(s - 3, z + h + 3),
+                at(s + w + 3, z + h + 3),
+                at(s + w + 3, z + h - 1),
+            ],
+            0.9,
+            0.7,
+        )
+    return o
+
+
+def doorway(at, s, w, h, c="#4b3a30"):
+    f = lambda e: [
+        at(s - e, 0),
+        at(s + w + e, 0),
+        at(s + w + e, h * 0.66),
+        at(s + w * 0.8 + e * 0.6, h * 0.88 + e),
+        at(s + w / 2, h + e),
+        at(s + w * 0.2 - e * 0.6, h * 0.88 + e),
+        at(s - e, h * 0.66),
+    ]
+    return pg(f(3), "#efe5cb", 0.8) + pg(f(0), c, 0.8)
+
+
+def chimney(x, y, z, n=2, h=30):  # clustered, tall, as the Tudors liked them
+    o = box(x - 3, y - 4, n * 9 + 4, 9, 8, BR, z)
+    for i in range(n):
+        o += prism(octo(x + 3 + i * 9, y, 3.2), z + 8, z + 8 + h, BR) + prism(
+            octo(x + 3 + i * 9, y, 4.3), z + 8 + h, z + 11 + h, ST
+        )
+    return o
+
+
+def merlons(a, b, z, c, w=7, h=7, t=3):
+    L = math.dist(a, b)
+    n = max(2, int(L / (w * 1.9)))
+    o = []
+    for i in range(n + 1):
+        s = (L - w) * i / n
+        x = a[0] + (b[0] - a[0]) * (s + w / 2) / L
+        y = a[1] + (b[1] - a[1]) * (s + w / 2) / L
+        dx = w if abs(b[0] - a[0]) > abs(b[1] - a[1]) else t
+        dy = t if dx == w else w
+        o.append(
+            ((cam(x, y)[2]), box(x - dx / 2, y - dy / 2, dx, dy, h, c, z))
+        )
+    return "".join(q for _, q in sorted(o, key=lambda k: -k[0]))
+
+
+def rng(x, y, w, d, h, r, ax="x", c=BR, rf=TILE, deco=None, dorm=0):
+    """a range with a pitched roof and gable ends, its ridge along ax"""
+    o = box(x, y, w, d, h, c, deco=deco)
+    z = h + r
+    if ax == "x":
+        m = y + d / 2
+        A, B = (x, m, z), (x + w, m, z)
+        g = [
+            [(x + w, y, h), (x + w, y + d, h), B],
+            [(x, y + d, h), (x, y, h), A],
+        ]
+        sl = [
+            [(x + w, y + d + 3, h - 3), (x, y + d + 3, h - 3), A, B],
+            [(x, y - 3, h - 3), (x + w, y - 3, h - 3), B, A],
+        ]
+    else:
+        m = x + w / 2
+        A, B = (m, y, z), (m, y + d, z)
+        g = [
+            [(x + w, y + d, h), (x, y + d, h), B],
+            [(x, y, h), (x + w, y, h), A],
+        ]
+        sl = [
+            [(x - 3, y + d, h - 3), (x - 3, y, h - 3), A, B],
+            [(x + w + 3, y, h - 3), (x + w + 3, y + d, h - 3), B, A],
+        ]
+    for s, k in zip(sl, (0.84, 1.04)):
+        if vis(s):
+            o += pg(s, shade(rf, k))
+            for i in range(1, 7):
+                t = i / 7
+                l = lambda p, q: tuple(
+                    p[j] + (q[j] - p[j]) * t for j in range(3)
+                )
+                o += ln([l(s[0], s[3]), l(s[1], s[2])], 0.5, 0.3)
+    for t in g:
+        if vis(t):
+            o += pg(t, shade(c, lit(t[0], t[1])))
+            # a raised stone coping
+            o += ln([t[0], t[2], t[1]], 2.6, 1) + ln(
+                [t[0], t[2], t[1]], 1.4, 1, "#efe5cb"
+            )
+    for i in range(dorm):
+        t = (i + 0.5) / dorm
+        if ax == "x":
+            X, Y = x + w * t, y + 2
+            fa, fb = (X - 8, Y), (X + 8, Y)
+            bk = (0, d * 0.34)
+        else:
+            X, Y = x + w - 2, y + d * t
+            fa, fb = (X, Y - 8), (X, Y + 8)
+            bk = (-w * 0.34, 0)
+        z0 = h + 1
+        top = z0 + 17
+        ap = ((fa[0] + fb[0]) / 2, (fa[1] + fb[1]) / 2, top + 9)
+        ab = (ap[0] + bk[0] * 1.25, ap[1] + bk[1] * 1.25, ap[2])
+        for e, rev in ((fa, False), (fb, True)):
+            s = [(e[0], e[1], top), (e[0] + bk[0], e[1] + bk[1], top), ab, ap]
+            s = s[::-1] if not rev else s
+            ch = [
+                (e[0], e[1], z0),
+                (e[0] + bk[0], e[1] + bk[1], top),
+                (e[0], e[1], top),
+            ]
+            o += (
+                pg(ch, shade(c, 0.8), 0.7, True)
+                + pg(ch[::-1], shade(c, 0.8), 0.7, True)
+                + pg(s, shade(rf, 0.95), 0.8)
+            )
+        o += pg(
+            [(*fa, z0), (*fb, z0), (*fb, top), ap, (*fa, top)],
+            shade(c, lit(fa, fb)),
+            0.9,
+        )
+        at = lambda s, z, fa=fa, fb=fb: (
+            fa[0] + (fb[0] - fa[0]) * s / 16,
+            fa[1] + (fb[1] - fa[1]) * s / 16,
+            z,
+        )
+        o += window(at, 4, z0 + 4, 8, 11, 2, False, False)
+    return o
+
+
+def cap(
+    x,
+    y,
+    z,
+    r,
+    h,
+    c,
+    prof=(
+        (1.12, 0),
+        (1.1, 0.16),
+        (0.84, 0.34),
+        (0.5, 0.5),
+        (0.24, 0.7),
+        (0.1, 0.88),
+        (0.03, 1),
+    ),
+):  # an ogee cap
+    o = ""
+    for (a, za), (b, zb) in zip(prof, prof[1:]):
+        A, B = octo(x, y, r * a), octo(x, y, r * b)
+        for i in range(8):
+            j = (i + 1) % 8
+            o += pg(
+                [
+                    (*A[i], z + za * h),
+                    (*A[j], z + za * h),
+                    (*B[j], z + zb * h),
+                    (*B[i], z + zb * h),
+                ],
+                shade(c, lit(A[i], A[j]) + 0.05),
+                0.5,
+                True,
+            )
+    a = P(x, y, z + h)
+    b = P(x, y, z + h + 14)
+    return (
+        o
+        + f'<path d="M{a[0]:.1f} {a[1]:.1f} L{b[0]:.1f} {b[1]:.1f}" stroke="{I}" stroke-width="1.3"/><circle cx="{b[0]:.1f}" cy="{b[1]:.1f}" r="2.4" fill="#c9a24c" stroke="{I}" stroke-width=".8"/>'
+    )
+
+
+def turret(x, y, r, h, c=BR, ogee=0, slits=()):
+    def d(at, L):
+        return "".join(
+            window(at, L / 2 - 1.8, z, 3.6, 11, 1, False, False)
+            for z in slits
+        )
+
+    o = prism(octo(x, y, r), 0, h, c, deco=d) + prism(
+        octo(x, y, r + 1.8), h - 5, h, ST
+    )
+    if ogee:
+        return o + cap(x, y, h, r, ogee, LEAD)
+    ps = sorted(octo(x, y, r - 0.5), key=lambda p: -cam(*p)[2])
+    return o + "".join(box(a - 2, b - 2, 4.4, 4.4, 7, c, h) for a, b in ps)
+
+
+def tree(x, y, r, c="#93a67f"):
+    a, b = P(x, y)
+    r *= S(x, y)
+    o = f'<ellipse cx="{a+r*.5:.1f}" cy="{b:.1f}" rx="{r*1.1:.1f}" ry="{r*.34:.1f}" fill="{I}" opacity=".13"/><path d="M{a-2:.1f} {b:.1f} L{a-1:.1f} {b-r:.1f} M{a+2:.1f} {b:.1f} L{a+1:.1f} {b-r:.1f}" stroke="#6d5a49" stroke-width="2"/>'
+    cy = b - r * 1.6
+    n = 13
+    pts = [
+        (
+            a
+            + math.cos(t * 2 * math.pi / n)
+            * r
+            * (0.86 + 0.2 * random.random()),
+            cy
+            + math.sin(t * 2 * math.pi / n)
+            * r
+            * (0.86 + 0.2 * random.random()),
+        )
+        for t in range(n)
+    ]
+    d = f"M{pts[0][0]:.1f} {pts[0][1]:.1f}"
+    for i in range(n):
+        q = pts[(i + 1) % n]
+        e = math.dist(pts[i], q) * 0.6
+        d += f" A{e:.1f} {e:.1f} 0 0 1 {q[0]:.1f} {q[1]:.1f}"
+    o += f'<path d="{d} Z" fill="{c}" stroke="{I}" stroke-width="1"/><path d="M{a+r*.2:.1f} {cy+r*.85:.1f} A{r*.9:.1f} {r*.9:.1f} 0 0 0 {a+r*.85:.1f} {cy-r*.2:.1f} A{r*1.3:.1f} {r*1.3:.1f} 0 0 1 {a+r*.2:.1f} {cy+r*.85:.1f} Z" fill="{I}" opacity=".16"/>'
+    for i in range(7):
+        u = a + r * (random.random() * 1.2 - 0.6)
+        v = cy + r * (random.random() * 1.1 - 0.5)
+        o += f'<path d="M{u:.1f} {v:.1f} q{r*.1:.1f} {r*.12:.1f} {r*.22:.1f} 0" fill="none" stroke="{I}" stroke-width=".7" opacity=".5"/>'
+    return o
+
+
+def blob(x, y, r, n=12):
+    p = [
+        (
+            x
+            + math.cos(t * 2 * math.pi / n) * r * (0.92 + 0.13 * rt.random()),
+            y
+            + math.sin(t * 2 * math.pi / n)
+            * r
+            * 0.86
+            * (0.92 + 0.13 * rt.random()),
+        )
+        for t in range(n)
+    ]
+    d = f"M{p[0][0]:.1f} {p[0][1]:.1f}"
+    for i in range(n):
+        q = p[(i + 1) % n]
+        e = math.dist(p[i], q) * 0.58
+        d += f" A{e:.1f} {e:.1f} 0 0 1 {q[0]:.1f} {q[1]:.1f}"
+    return d + " Z"
+
+
+rt = random.Random(11)
+
+
+def oak(x, y, r, c="#8b9f76"):  # old, broad, and a bit lopsided
+    a, b = P(x, y)
+    r *= S(x, y)
+    cy = b - r * 1.5
+    o = f'<ellipse cx="{a+r*.55:.1f}" cy="{b+2:.1f}" rx="{r*1.35:.1f}" ry="{r*.34:.1f}" fill="{I}" opacity=".13"/>'
+    o += f'<path d="M{a-r*.24:.1f} {b+2:.1f} Q{a-r*.1:.1f} {b-r*.2:.1f} {a-r*.12:.1f} {b-r*.55:.1f} L{a-r*.55:.1f} {cy+r*.2:.1f} L{a-r*.42:.1f} {cy+r*.1:.1f} L{a-r*.02:.1f} {b-r*.72:.1f} L{a+r*.05:.1f} {cy:.1f} L{a+r*.17:.1f} {cy:.1f} L{a+r*.12:.1f} {b-r*.68:.1f} L{a+r*.5:.1f} {cy+r*.15:.1f} L{a+r*.6:.1f} {cy+r*.26:.1f} L{a+r*.14:.1f} {b-r*.5:.1f} Q{a+r*.12:.1f} {b-r*.2:.1f} {a+r*.28:.1f} {b+2:.1f} Q{a:.1f} {b-r*.06:.1f} {a-r*.24:.1f} {b+2:.1f} Z" fill="#7d6855" stroke="{I}" stroke-width="1.1" stroke-linejoin="round"/>'
+    L = [
+        (-0.72, 0.1, 0.46),
+        (0.74, 0.14, 0.44),
+        (-0.38, -0.34, 0.52),
+        (0.36, -0.38, 0.54),
+        (0, -0.02, 0.6),
+        (-0.05, -0.66, 0.42),
+    ]
+    ds = [
+        blob(a + u * r + rt.uniform(-0.06, 0.06) * r, cy + v * r, k * r)
+        for u, v, k in L
+    ]
+    o += "".join(
+        f'<path d="{d}" fill="{c}" stroke="{I}" stroke-width="2.2"/>'
+        for d in ds
+    ) + "".join(f'<path d="{d}" fill="{c}"/>' for d in ds)
+    for u, v, k in L:  # shadow under each bough, and a few leaves
+        X, Y = a + u * r, cy + v * r
+        q = k * r
+        o += f'<path d="M{X-q*.55:.1f} {Y+q*.48:.1f} Q{X+q*.35:.1f} {Y+q*.8:.1f} {X+q*.72:.1f} {Y+q*.1:.1f} Q{X+q*.2:.1f} {Y+q*.5:.1f} {X-q*.55:.1f} {Y+q*.48:.1f} Z" fill="{I}" opacity=".17"/>'
+        for _ in range(4):
+            o += f'<path d="M{X+rt.uniform(-.6,.4)*q:.1f} {Y+rt.uniform(-.55,.4)*q:.1f} q{r*.05:.1f} {r*.06:.1f} {r*.11:.1f} 0" fill="none" stroke="{I}" stroke-width=".8" opacity=".55"/>'
+    return o
+
+
+def bird(x, y, h=17, fl=False, g=gull, e="", z=0):
+    a, b = P(x, y, z)
+    return G(a, b, h * S(x, y, z), fl, g, e)
+
+
+SH = "M40 30 H260 V165 C260 245 208 295 150 328 C92 295 40 245 40 165 Z"
+
+
+def arms(pre, big=True):
+    s = f"""<defs><clipPath id="{pre}c"><path d="{SH}"/></clipPath>
+<pattern id="{pre}a" width="6" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5 H6" stroke="#22303d" stroke-width=".8" opacity=".55"/></pattern>
+<pattern id="{pre}o" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2.2" cy="2.2" r=".95" fill="#5d4717" opacity=".75"/><circle cx="6.7" cy="6.7" r=".95" fill="#5d4717" opacity=".75"/></pattern>
+<pattern id="{pre}g" width="4" height="6" patternUnits="userSpaceOnUse"><path d="M2 0 V6" stroke="#4d1f18" stroke-width=".8" opacity=".6"/></pattern></defs>
+<g clip-path="url(#{pre}c)"><rect width="300" height="340" fill="#4c6478"/><rect y="98" width="300" height="240" fill="url(#{pre}a)"/><rect width="300" height="98" fill="#cfab58"/><rect width="300" height="98" fill="url(#{pre}o)"/><path d="M40 98 H260" stroke="{I}" stroke-width="1.8"/></g>"""
+    for x in (92, 150, 208):
+        s += f'<circle cx="{x}" cy="64" r="15" fill="#a34a3a"/><circle cx="{x}" cy="64" r="15" fill="url(#{pre}g)" stroke="{I}" stroke-width="1.6"/>'
+    g = (
+        gull.replace("#66757f", "#8c98a0")
+        .replace('stroke-width="2.6"', 'stroke-width="1.7"')
+        .replace("#d08a63", "#b5533f")
+        .replace("#a9613f", "#6f2b20")
+        .replace('stroke-width="2.2"', 'stroke-width="1.3"')
+    )
+    fe = "".join(
+        f'<path d="{d}" fill="none" stroke="{I}" stroke-width=".9" opacity=".6" stroke-linecap="round"/>'
+        for d in (
+            "M152 63 C134 70 116 83 103 102",
+            "M158 68 C142 76 122 90 108 108",
+            "M160 74 C146 84 130 95 117 106",
+            "M96 90 C90 98 87 108 86 117",
+            "M160 92 C164 100 165 110 161 120",
+            "M152 104 C156 112 155 122 150 130",
+            "M142 114 C145 122 143 132 138 139",
+            "M170 78 C172 86 172 92 171 98",
+            "M128 126 C130 133 127 141 122 146",
+            "M112 130 C113 137 110 144 105 149",
+            "M163 40 C158 41 154 44 152 48",
+        )
+    )
+    s += G(150, 262, 150, True, g, fe)
+    return (
+        s
+        + f'<path d="{SH}" fill="none" stroke="{I}" stroke-width="3.2"/><path d="M46 36 H254 V165 C254 241 205 288 150 320 C95 288 46 241 46 165 Z" fill="none" stroke="{I}" stroke-width=".7" opacity=".7"/>'
+    )
+
+
+PAP = "#f6f0e0"
+GR = "#c9d0a6"
+PT = "#e9ddbf"
+
+
+def smooth(ps):
+    o = f"M{ps[0][0]:.1f} {ps[0][1]:.1f}"
+    for a, b in zip(ps[1:], ps[2:]):
+        o += (
+            f" Q{a[0]:.1f} {a[1]:.1f} {(a[0]+b[0])/2:.1f} {(a[1]+b[1])/2:.1f}"
+        )
+    return o + f" L{ps[-1][0]:.1f} {ps[-1][1]:.1f}"
+
+
+q = lambda x, y, w, d: [(a, b, 0) for a, b in rect(x, y, w, d)]
+
+
+def wall(x, y, w, d, h=30):
+    def deco(at, L):
+        return ln([at(0, 4), at(L, 4)], 0.7, 0.4)
+
+    o = box(x, y, w, d, h, BR, top=ST, deco=deco)
+    n = max(1, int(max(w, d) // 85))
+    bs = [
+        (x + w * i / n if w > d else x, y if w > d else y + d * i / n)
+        for i in range(n + 1)
+    ]
+    return o + "".join(
+        box(a - 5, b - 4, 11, 11, h + 4, BR, top=ST)
+        for a, b in sorted(bs, key=lambda p: -cam(*p)[2])
+    )
+
+
+def passage(
+    at, c, w, h, st="#efe5cb"
+):  # an archway right through a building, with the path running on inside
+    f = lambda e: [
+        at(c - w / 2 - e, 0),
+        at(c + w / 2 + e, 0),
+        at(c + w / 2 + e, h * 0.6),
+        at(c + w * 0.38 + e * 0.8, h * 0.84 + e * 0.6),
+        at(c, h + e),
+        at(c - w * 0.38 - e * 0.8, h * 0.84 + e * 0.6),
+        at(c - w / 2 - e, h * 0.6),
+    ]
+    return (
+        pg(f(3), st, 0.8)
+        + pg(f(0), "#4b3f36", 0.8)
+        + pg(
+            [
+                at(c - w / 2, 0),
+                at(c + w / 2, 0),
+                at(c + w / 2 - 3, h * 0.42),
+                at(c - w / 2 + 3, h * 0.42),
+            ],
+            shade(PT, 0.8),
+            0,
+        )
+        + pg(
+            [
+                at(c - w / 2 + 3, h * 0.42),
+                at(c + w / 2 - 3, h * 0.42),
+                at(c + w / 2 - 4, h * 0.62),
+                at(c - w / 2 + 4, h * 0.62),
+            ],
+            "#a9ba86",
+            0,
+        )
+        + pg(f(0), "none", 0.8)
+    )
+
+
+def link(
+    x, w, y, d=44, h=50
+):  # a low range that joins two buildings, with a way through underneath
+    def deco(at, L):
+        if L < w - 1:
+            return ""
+        return passage(at, L / 2, min(26, L - 16), 32) + ln(
+            [at(0, 39), at(L, 39)], 0.9, 0.5
+        )
+
+    return rng(x, y, w, d, h, 26, "x", BR, TILE, deco)
+
+
+def screen(
+    x, w, y, c, d=20, h=44
+):  # a cloister walk, open below; c is where the path goes through
+    def deco(at, L):
+        if L < w - 1:
+            return ""
+        k = c - x
+        o = passage(at, k, 24, 33)
+        n = k + 27
+        while n + 9 < L:
+            o += passage(at, n, 15, 26)
+            n += 22
+        n = k - 27
+        while n - 9 > 0:
+            o += passage(at, n, 15, 26)
+            n -= 22
+        return o + ln([at(0, 38), at(L, 38)], 0.9, 0.5)
+
+    return (
+        box(x, y, w, d, h, BR, top=ST, deco=deco)
+        + merlons((x, y + d - 1), (x + w, y + d - 1), h, ST)
+        + merlons((x, y + 1), (x + w, y + 1), h, ST)
+    )
+
+
+def library():  # books upstairs, out of the damp, and an open walk beneath, as in most of the real ones
+    x, y, w, d, h = 70, 480, 300, 78, 80
+    n = 8
+
+    def deco(at, L):
+        k = L / n if L > 200 else L / 2
+        o = ""
+        for i in range(n if L > 200 else 2):
+            if L > 200:
+                o += passage(at, (i + 0.5) * k, k - 12, 29, shade(ST, 1.05))
+            o += window(at, (i + 0.5) * k - 11, 44, 22, 27, 3)
+        return (
+            o
+            + ln([at(0, 36), at(L, 36)], 2.4, 0.8)
+            + ln([at(0, 36.5), at(L, 36.5)], 1.2, 1, "#efe5cb")
+        )
+
+    o = rng(x, y + 2, w, d - 4, h - 2, 30, "x", ST, LEAD, deco)
+    o += merlons((x, y + 1), (x + w, y + 1), h - 3, ST, 5, 7) + ln(
+        [(x, y, h - 3), (x + w, y, h - 3)], 1.4, 0.8
+    )
+    for i in (1, 2, 5, 6):
+        o += ""
+    X = x + w / 2 - 24
+
+    def bay(at, L):
+        if L < 40:
+            return ""
+        return (
+            passage(at, L / 2, 24, 34)
+            + ln([at(0, 40), at(L, 40)], 1.4, 0.7)
+            + window(at, 8, 48, 32, 34, 4)
+        )
+
+    o += box(X, y - 10, 48, 13, 92, ST, deco=bay, top=LEAD) + pg(
+        [
+            (X - 2, y - 10, 92),
+            (X + 50, y - 10, 92),
+            (X + 40, y - 10, 98),
+            (X + 36, y - 10, 107),
+            (X + 24, y - 10, 113),
+            (X + 12, y - 10, 107),
+            (X + 8, y - 10, 98),
+        ],
+        shade(ST, 1.0),
+        1,
+    )
+    a, b = P(X + 24, y - 10.5, 98)
+    k = S(X + 24, y - 10, 98)
+    o += f'<path d="M{a:.1f} {b+2.5*k:.1f} q{-4*k:.1f} {-4*k:.1f} {-8*k:.1f} {-1.5*k:.1f} v{-6*k:.1f} q{4*k:.1f} {-2.5*k:.1f} {8*k:.1f} {1.5*k:.1f} q{4*k:.1f} {-4*k:.1f} {8*k:.1f} {-1.5*k:.1f} v{6*k:.1f} q{-4*k:.1f} {-2.5*k:.1f} {-8*k:.1f} {1.5*k:.1f} z m0 0 v{-6*k:.1f}" fill="#fbf7ea" stroke="{I}" stroke-width=".8"/>'
+    return o + bird(x + 215, y + d / 2, 15, z=h + 28)
+
+
+def museum():
+    x, y, w, d, h = 440, 480, 270, 82, 74
+
+    def deco(at, L):
+        o = ""
+        if L > 200:
+            for i in range(6):
+                if i != 1:
+                    o += window(at, 12 + i * 44, 26, 26, 38, 3, True)
+            return o + ln([at(0, 20), at(L, 20)], 1, 0.6)
+        return window(at, L / 2 - 17, 24, 34, 52, 4, True)
+
+    o = rng(x, y, w, d, h, 56, "x", BR, TILE, deco)
+    o += merlons((x, y - 1), (x + w, y - 1), h - 3, ST, 9, 8)
+    X, Y = x + w / 2, y + d / 2
+    o += prism(
+        octo(X, Y, 12),
+        h + 46,
+        h + 80,
+        ST,
+        deco=lambda at, L: window(
+            at, L / 2 - 3, h + 56, 6, 18, 1, True, False
+        ),
+    ) + cap(X, Y, h + 80, 12, 26, LEAD)
+    o += chimney(x + 30, Y, h + 44, 3, 30)
+
+    def porch(at, L):
+        return (
+            doorway(at, L / 2 - 11, 22, 36)
+            + (window(at, L / 2 - 10, 50, 20, 20, 3))
+            if L > 40
+            else ""
+        )
+
+    o += (
+        box(x + 28, y - 34, 48, 35, 80, BR, deco=porch)
+        + merlons((x + 28, y - 33), (x + 76, y - 33), 80, ST)
+        + merlons((x + 75, y - 34), (x + 75, y - 2), 80, ST)
+    )
+    a, b = P(x + 116, y - 34.5, 43)
+    # oriel
+    ox, oy = x + 232, y
+    pl = [
+        (ox - 20, oy),
+        (ox - 12, oy - 15),
+        (ox + 12, oy - 15),
+        (ox + 20, oy),
+    ]
+    o += prism(
+        pl,
+        0,
+        68,
+        ST,
+        top=LEAD,
+        deco=lambda at, L: window(at, 2.5, 14, L - 5, 46, 2 if L < 20 else 4),
+    )
+    return o
+
+
+def observatory():
+    x, y = 905, 478
+    o = ""
+
+    def deco(at, L):
+        return (
+            window(at, L / 2 - 5, 62, 10, 20, 2)
+            + window(at, L / 2 - 5, 100, 10, 18, 2)
+            + (
+                ln([at(0, 52), at(L, 52)], 1.2, 0.6)
+                + ln([at(0, 92), at(L, 92)], 1.2, 0.6)
+            )
+        )
+
+    def d2(at, L):
+        return deco(at, L)
+
+    o += (
+        prism(octo(x, y, 42), 0, 10, ST)
+        + prism(octo(x, y, 38), 10, 126, BR, deco=d2)
+        + prism(octo(x, y, 44), 126, 132, ST, top="#d8ccb0")
+    )
+    for a, b in sorted(octo(x, y, 42), key=lambda p: -cam(*p)[2]):
+        o += box(a - 1.5, b - 1.5, 3, 3, 12, ST, 132)
+    o += prism(
+        octo(x, y, 25),
+        132,
+        152,
+        ST,
+        deco=lambda at, L: window(
+            at, L / 2 - 5, 137, 10, 11, 2, False, False
+        ),
+    ) + cap(x, y, 152, 26, 40, "#8fa79c")
+    f = octo(x, y, 38)
+    i = max(
+        range(8),
+        key=lambda k: -((f[k][1] + f[(k + 1) % 8][1]) / 2)
+        + 0.2 * (f[k][0] + f[(k + 1) % 8][0]) / 2,
+    )
+    A, B = f[i], f[(i + 1) % 8]
+    L = math.dist(A, B)
+    at = lambda s, z: (
+        A[0] + (B[0] - A[0]) * s / L,
+        A[1] + (B[1] - A[1]) * s / L,
+        z + 10 if z else 10,
+    )
+    o += doorway(at, L / 2 - 8, 16, 32)
+    # an armillary sphere on the gallery
+    a, b = P(x + 52, y - 26, 0)
+    k = S(x, y)
+    px, py = P(x + 66, y - 44)
+    o += f'<g fill="none" stroke="#8a6d2c" stroke-width="1.5"><path d="M{px} {py} V{py-20*k} M{px-8*k} {py} H{px+8*k}" stroke="{I}" stroke-width="2"/><circle cx="{px}" cy="{py-31*k}" r="{11*k}"/><ellipse cx="{px}" cy="{py-31*k}" rx="{11*k}" ry="{3.4*k}"/><ellipse cx="{px}" cy="{py-31*k}" rx="{4*k}" ry="{11*k}"/><ellipse cx="{px}" cy="{py-31*k}" rx="{11*k}" ry="{3*k}" transform="rotate(-38 {px} {py-31*k})"/><path d="M{px-9*k} {py-41*k} L{px+9*k} {py-21*k}"/></g><circle cx="{px}" cy="{py-31*k}" r="{1.8*k}" fill="#3f5468"/>'
+    return o
+
+
+def shed():
+    x, y, w, d, h = 838, 120, 86, 50, 34
+    W = "#eadfc6"
+    T = "#5e4a3a"
+
+    def deco(at, L):
+        o = "".join(
+            ln([at(s, 0), at(s, h)], 2, 1, T)
+            for s in [i * L / int(L / 12) for i in range(int(L / 12) + 1)]
+        ) + "".join(
+            ln([at(0, z), at(L, z)], 2.2, 1, T) for z in (1, h / 2, h - 1)
+        )
+        o += ln([at(0, h / 2), at(L / int(L / 12), h)], 1.6, 1, T) + ln(
+            [at(L, h / 2), at(L - L / int(L / 12), h)], 1.6, 1, T
+        )
+        return o + (
+            pg([at(14, 0), at(28, 0), at(28, 25), at(14, 25)], "#3b302a", 0.9)
+            + pg(
+                [at(50, 14), at(68, 14), at(68, 27), at(50, 27)], "#dcc277", 1
+            )
+            + ln([at(59, 14), at(59, 27)], 1, 1, T)
+            if L > 60
+            else ""
+        )
+
+    o = rng(x, y, w, d, h, 30, "x", W, "#9c8a5e", deco)
+    b = ""
+    for i in range(3):
+        b += pg(q(945, 78 + i * 36, 62, 20), "#a58e72", 0.8)
+        for j in range(7):
+            a, c = P(950 + j * 9, 88 + i * 36)
+            b += f'<path d="M{a:.1f} {c:.1f} q-4 -7 -1 -9 M{a:.1f} {c:.1f} q4 -7 2 -10" stroke="#6f8a5c" stroke-width="1.5" fill="none"/>'
+    return b + o
+
+
+def moored(x, y, ang=0, l=66, w=14, c="#8a6b4a", rope=True):
+    ca, sa = math.cos(ang), math.sin(ang)
+    R = lambda u, v: (x + u * ca - v * sa, y + u * sa + v * ca)
+    hull = [
+        R(0, 2),
+        R(5, 0),
+        R(l - 5, 0),
+        R(l, 2),
+        R(l, w - 2),
+        R(l - 5, w),
+        R(5, w),
+        R(0, w - 2),
+    ]
+    o = prism(hull, 0, 5, c, top=shade(c, 1.18))
+    o += pg(
+        [
+            (*R(u, v), 5)
+            for u, v in ((12, 2), (l - 9, 2), (l - 9, w - 2), (12, w - 2))
+        ],
+        shade(c, 0.62),
+        0.7,
+    )
+    for u in (20, 34, 46):
+        o += pg(
+            [
+                (*R(a, b), 5)
+                for a, b in ((u, 2), (u + 4, 2), (u + 4, w - 2), (u, w - 2))
+            ],
+            shade(c, 1.18),
+            0.6,
+        )
+    o += pg(
+        [
+            (*R(a, b), 5)
+            for a, b in ((38, 2.5), (45, 2.5), (45, w - 2.5), (38, w - 2.5))
+        ],
+        "#9c5a4a",
+        0.5,
+    )
+    if not rope:
+        return o
+    e = P(*R(1, w / 2), 5)
+    f = P(1040, y + w / 2 + 2, 4)
+    return (
+        o
+        + f'<path d="M{e[0]:.1f} {e[1]:.1f} Q{(e[0]+f[0])/2:.1f} {max(e[1],f[1])+3:.1f} {f[0]:.1f} {f[1]:.1f}" fill="none" stroke="{I}" stroke-width=".9"/>'
+    )
+
+
+def punt(
+    x, y, ang=1.0
+):  # the same hull as the moored ones, so that it sits in the same water
+    ca, sa = math.cos(ang), math.sin(ang)
+    R = lambda u, v: (x + u * ca - v * sa, y + u * sa + v * ca)
+    k = S(x, y)
+    o = moored(x, y, ang, rope=False)
+    o += bird(*R(41, 7), 13, True, gull, SC, z=4)
+    gx, gy = P(*R(6, 7), 5)
+    tx, ty = gx + 7.5 * k, gy - 40 * k
+    bx, by = P(*R(-3, -4), -1)
+    by += 5 * k
+    f = (gy - 11 * k - ty) / (by - ty)
+    hx, hy = tx + (bx - tx) * f, gy - 11 * k
+    pole = (
+        lambda x1, y1, x2, y2: f'<path d="M{x1:.1f} {y1:.1f} L{x2:.1f} {y2:.1f}" stroke="{I}" stroke-width="2" stroke-linecap="round"/><path d="M{x1:.1f} {y1:.1f} L{x2:.1f} {y2:.1f}" stroke="#b08a5c" stroke-width="1" stroke-linecap="round"/>'
+    )
+    o += bird(*R(6, 7), 17, False, gull, "", z=5) + pole(tx, ty, bx, by)
+    o += f'<path d="M{hx-7*k:.1f} {hy-.5*k:.1f} Q{hx-3*k:.1f} {hy-3.6*k:.1f} {hx+1.6*k:.1f} {hy-1.4*k:.1f} Q{hx+1.8*k:.1f} {hy+1*k:.1f} {hx-1.5*k:.1f} {hy+1.5*k:.1f} Q{hx-5*k:.1f} {hy+1.8*k:.1f} {hx-7*k:.1f} {hy-.5*k:.1f} Z" fill="#56646e" stroke="{I}" stroke-width=".7"/>'
+    return (
+        o
+        + f'<path d="M{bx-6*k:.1f} {by:.1f} q{6*k:.1f} {-2*k:.1f} {12*k:.1f} 0" fill="none" stroke="#fff" stroke-width="1"/>'
+    )
+
+
+def lodge():
+    h = 52
+
+    def deco(at, L):
+        if L > 100:
+            n = int(L / 36)
+            g = (L - n * 36) / 2
+            return "".join(
+                window(at, g + 9 + i * 36, z, 18, 14, 3, False, False)
+                for i in range(n)
+                for z in (8, 32)
+            ) + ln([at(0, 27), at(L, 27)], 0.9, 0.5)
+        return window(at, L / 2 - 11, 33, 22, 14, 3, False, False)
+
+    o = rng(246, 6, 166, 56, h, 38, "x", BR, TILE, deco, dorm=2) + chimney(
+        325, 34, h + 28, 3
+    )
+    X, Y, W, D, H = 412, -6, 136, 76, 122
+    o += turret(X + 4, Y + D - 2, 14, H + 34) + turret(
+        X + W - 4, Y + D - 2, 14, H + 34
+    )
+
+    def front(at, L):
+        if L < 100:
+            return window(at, L / 2 - 10, 70, 20, 26, 3)
+        f = lambda e: [
+            at(L / 2 - 20 - e, 0),
+            at(L / 2 + 20 + e, 0),
+            at(L / 2 + 20 + e, 32),
+            at(L / 2 + 14 + e * 0.7, 42 + e * 0.7),
+            at(L / 2, 48 + e),
+            at(L / 2 - 14 - e * 0.7, 42 + e * 0.7),
+            at(L / 2 - 20 - e, 32),
+        ]
+        return (
+            pg(f(6), "#efe5cb", 0.9)
+            + pg(f(3), shade(ST, 0.8), 0.7)
+            + pg(f(0), "#4b3f36", 0.9)
+            + ln([at(0, 56), at(L, 56)], 1.6, 0.6)
+            + window(at, 24, 92, 20, 20, 3)
+            + window(at, L - 44, 92, 20, 20, 3)
+        )
+
+    o += (
+        box(X, Y, W, D, H, BR, deco=front, top="#b9b5ac")
+        + merlons((X, Y + D - 1), (X + W, Y + D - 1), H, ST)
+        + merlons((X + W - 1, Y), (X + W - 1, Y + D), H, ST)
+        + merlons((X, Y + 1), (X + W, Y + 1), H, ST)
+    )
+    o += turret(X + 2, Y, 16, H + 38, slits=(30, 70, 110)) + turret(
+        X + W - 2, Y, 16, H + 38, slits=(30, 70, 110)
+    )
+    # the arms, set into the wall and so in perspective
+    p0, p1, p2 = (
+        P(X + W / 2 - 17, Y - 1, 105),
+        P(X + W / 2 + 17, Y - 1, 105),
+        P(X + W / 2 - 17, Y - 1, 60),
+    )
+    m = (
+        (p1[0] - p0[0]) / 228,
+        (p1[1] - p0[1]) / 228,
+        (p2[0] - p0[0]) / 306,
+        (p2[1] - p0[1]) / 306,
+    )
+    o += f'<g transform="matrix({m[0]:.5f} {m[1]:.5f} {m[2]:.5f} {m[3]:.5f} {p0[0]:.2f} {p0[1]:.2f}) translate(-36,-26)">{arms("s",False)}</g>'
+    rb = '<g transform="translate(%f,%f) scale(.45)" stroke="#39404a" stroke-width="3" fill="#dfe3e0"><path d="M-6 -9 V-1 M6 -9 V-1 M0 -43 V-50"/><rect x="-11" y="-25" width="22" height="16" rx="3"/><rect x="-13" y="-43" width="26" height="17" rx="4"/><path d="M-5 -35 h1 M5 -35 h1"/></g>'
+    a, b = P(506, -26)
+    return o + rb % (a, b) + bird(524, -28, 16, True, gown)
+
+
+def drive():
+    c = []
+    K = [
+        (480, 2),
+        (482, -45),
+        (520, -115),
+        (590, -195),
+        (640, -300),
+        (650, -490),
+        (600, -760),
+    ]
+    for i in range(len(K) - 1):  # Catmull-Rom through the points
+        p = [K[max(i - 1, 0)], K[i], K[i + 1], K[min(i + 2, len(K) - 1)]]
+        for t in [j / 10 for j in range(10)]:
+            c.append(
+                tuple(
+                    0.5
+                    * (
+                        2 * p[1][a]
+                        + (p[2][a] - p[0][a]) * t
+                        + (2 * p[0][a] - 5 * p[1][a] + 4 * p[2][a] - p[3][a])
+                        * t
+                        * t
+                        + (3 * p[1][a] - p[0][a] - 3 * p[2][a] + p[3][a])
+                        * t**3
+                    )
+                    for a in (0, 1)
+                )
+            )
+    L, R = [], []
+    for a, b in zip(c, c[1:]):
+        n = math.dist(a, b)
+        u, v = (b[1] - a[1]) / n * 19, -(b[0] - a[0]) / n * 19
+        L.append((a[0] + u, a[1] + v, 0))
+        R.append((a[0] - u, a[1] - v, 0))
+    return pg(L + R[::-1], PT, 0) + ln(L, 1, 0.35) + ln(R, 1, 0.35)
+
+
+def front_lab():
+    h = 52
+
+    def deco(at, L):
+        if L > 100:
+            return (
+                "".join(
+                    window(at, 11 + i * 36, z, 18, 14, 3, False, False)
+                    for i in range(5)
+                    for z in (8, 32)
+                    if not (i == 1 and z == 8)
+                )
+                + doorway(at, 45, 20, 28)
+                + ln([at(0, 27), at(L, 27)], 0.9, 0.5)
+            )
+        return window(at, L / 2 - 11, 33, 22, 14, 3, False, False)
+
+    o = rng(548, 6, 190, 56, h, 38, "x", BR, TILE, deco, dorm=3)
+    for X, n in ((596, 2), (654, 4), (716, 2)):
+        o += chimney(X, 34, h + 28, n, 30 + 4 * (n % 3))
+    a, b = P(672, 34, h + 74)
+    o += f'<path d="M{a} {b} q-9 -12 2 -22 q11 -10 1 -26" fill="none" stroke="{I}" stroke-width="1.2" opacity=".5"/>'
+    # chained off; one link has gone
+    for i in range(5):
+        X = 562 + i * 22
+        o += box(X, -20, 3, 3, 11, LEAD)
+        if i < 4:
+            a, b = P(X + 2, -19, 9)
+            c, e = P(X + 24, -19, 9)
+            o += (
+                f'<path d="M{a:.1f} {b:.1f} Q{(a+c)/2:.1f} {(b+e)/2+8:.1f} {c:.1f} {e:.1f}" fill="none" stroke="{I}" stroke-width="1.5" stroke-dasharray="2.4 1.1"/>'
+                if i != 2
+                else f'<path d="M{a:.1f} {b:.1f} q1 8 4 11 l6 3" fill="none" stroke="{I}" stroke-width="1.5" stroke-dasharray="2.4 1.1"/>'
+            )
+    return o
+
+
+TX, TY, DIST, PITCH, YAW, F = (
+    262,
+    420,
+    2100,
+    math.radians(43),
+    math.radians(13),
+    2620,
+)
+CX, CY = 412, 815
+cp, sp, cw, sw_ = (
+    math.cos(PITCH),
+    math.sin(PITCH),
+    math.cos(YAW),
+    math.sin(YAW),
+)
+OX = OY = 0
+
+
+def cam(x, y, z=0):
+    x += OX - TX
+    y += OY - TY
+    u = x * cw + y * sw_
+    v = -x * sw_ + y * cw
+    return u, v * sp + z * cp, v * cp - z * sp + DIST
+
+
+def at_(ox, oy, f, *a, **k):
+    global OX, OY
+    OX, OY = ox, oy
+    r = f(*a, **k)
+    OX = OY = 0
+    return r
+
+
+random.seed(9)
+rt.seed(5)
+Wd, Ht = 800, 1900
+bend = (
+    lambda x: (min(0, x + 60) * 0.17)
+    + 22
+    * math.sin(x / 260)
+    * (1 if x < -60 or x > 600 else 0)
+    * min(1, (abs(x - 270) - 330) / 300 if abs(x - 270) > 330 else 0)
+    + max(0, x - 620) * -0.05
+)
+BK = lambda x: 1000 + 9 * math.sin(x / 90) + bend(x)
+BF = lambda x: 1135 + 12 * math.sin(x / 120 + 1) + bend(x) * 1.05
+b = [
+    f'<defs><linearGradient id="fd" gradientUnits="userSpaceOnUse" x1="0" y1="84" x2="0" y2="266"><stop stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="fm" maskUnits="userSpaceOnUse" x="-1600" y="0" width="4200" height="{Ht}"><rect x="-1600" width="4200" height="{Ht}" fill="url(#fd)"/></mask></defs><g mask="url(#fm)"><rect x="-1600" width="4200" height="{Ht}" fill="#dfe1c4"/>'
+]
+
+
+def clear(x, y):
+    return (x < -130 or x > 660 or y < -330) and not (
+        BK(x) - 60 < y < BF(x) + 45
+    )
+
+
+def strip(
+    x0, y0, x1, y1, w=9
+):  # a lode: dead straight, as the Dutch left them
+    n = math.hypot(x1 - x0, y1 - y0)
+    u, v = (y1 - y0) / n * w / 2, -(x1 - x0) / n * w / 2
+    return (
+        pg(
+            [
+                (x0 + u, y0 + v, 0),
+                (x1 + u, y1 + v, 0),
+                (x1 - u, y1 - v, 0),
+                (x0 - u, y0 - v, 0),
+            ],
+            "#b7cbce",
+            0,
+        )
+        + ln([(x0 + u, y0 + v, 0), (x1 + u, y1 + v, 0)], 0.9, 0.45)
+        + ln([(x0 - u, y0 - v, 0), (x1 - u, y1 - v, 0)], 0.9, 0.45)
+    )
+
+
+for k in (
+    (-1900, 560, -420, 560),
+    (-420, 560, -420, 930),
+    (-980, -900, -980, 560),
+    (980, -900, 980, 935),
+    (980, 330, 2400, 330),
+):
+    b.append(strip(*k))
+H_ = [
+    (-1900, 1360, 2500, 1420),
+    (-1900, 1700, 2600, 1740),
+    (60, 1200, -60, 2000),
+    (-700, 1180, -760, 2000),
+    (900, 1180, 960, 2000),
+    (1500, 1180, 1600, 2000),
+    (-1900, 140, -980, 140),
+    (-980, 60, -150, 60),
+    (-620, 60, -620, 560),
+    (-1500, 560, -1500, 930),
+    (-980, -420, -260, -420),
+    (700, 520, 980, 520),
+    (700, -700, 720, 930),
+    (980, -200, 2200, -200),
+    (1500, 330, 1500, 930),
+    (1480, -900, 1480, -200),
+]
+for k in H_:
+    b.append(ln([(k[0], k[1], 0), (k[2], k[3], 0)], 1.2, 0.33))
+for i in range(95):
+    k = random.choice(H_)
+    t = random.random() ** 1.0
+    x, y = k[0] + (k[2] - k[0]) * t, k[1] + (k[3] - k[1]) * t
+    if not clear(x, y):
+        continue
+    u, v = P(x, y)
+    r = (6 + random.random() * 6) * S(x, y)
+    b.append(
+        f'<circle cx="{u:.0f}" cy="{v-r*.6:.0f}" r="{r:.1f}" fill="#aab795" stroke="{I}" stroke-width=".8" stroke-opacity=".7"/>'
+    )
+
+
+def drift(x, y, n, f):
+    return "".join(
+        f(x + random.uniform(-70, 70), y + random.uniform(-34, 34))
+        for _ in range(n)
+    )
+
+
+def sheep(x, y):
+    u, v = P(x, y)
+    k = S(x, y) * 0.62
+    d = random.choice((-1, 1))
+    return f'<g transform="translate({u:.1f} {v:.1f}) scale({k*d:.2f} {k:.2f})" stroke="{I}" stroke-width="1.2"><path d="M-5 0 V-5 M4 0 V-5"/><path d="M-9 -7 q-2 -6 4 -7 q5 -4 9 0 q6 0 5 6 q-1 5 -6 4 q-5 3 -8 0 q-4 0 -4 -3 z" fill="#f4eedd"/><ellipse cx="11" cy="-11" rx="3.2" ry="2.4" fill="#56504a"/></g>'
+
+
+k1 = [P(x, BK(x)) for x in range(-1700, 2400, 40)]
+k2 = [P(x, BF(x)) for x in range(-1700, 2400, 40)]
+b.append(
+    f'<path d="{smooth(k1)} L{k2[-1][0]:.0f} {k2[-1][1]:.0f} {smooth(k2[::-1])[1:]} Z" fill="#b7cbce"/><path d="{smooth(k1)}" fill="none" stroke="{I}" stroke-width="1.2"/><path d="{smooth(k2)}" fill="none" stroke="{I}" stroke-width="1.2"/>'
+)
+for _ in range(120):
+    X_ = -1500 + random.random() * 3600
+    u, v = P(X_, BK(X_) + 18 + random.random() * 95)
+    b.append(
+        f'<path d="M{u:.0f} {v:.0f} q7 -3 14 0 t14 0" fill="none" stroke="#fff" stroke-width="1.3" opacity=".7"/>'
+    )
+for x, y, n in ((-700, 330, 7), (1230, 80, 6), (-1250, -60, 5)):
+    b.append(drift(x, y, n, sheep))
+b.append("</g>")
+b.append(
+    f'<path d="{pth([(0,4,0),(524,4,0)])} L'
+    + " L".join("%.1f %.1f" % P(x, BK(x)) for x in range(524, -1, -20))
+    + f' Z" fill="{GR}"/>'
+)
+for a in (
+    (222, -2, 36, 120),
+    (62, 86, 400, 30),
+    (62, 86, 30, 226),
+    (432, 86, 30, 226),
+    (62, 284, 400, 28),
+    (62, 284, 30, 150),
+    (432, 284, 30, 150),
+    (62, 600, 30, 160),
+    (432, 600, 30, 200),
+    (62, 750, 400, 22),
+    (62, 400, 400, 28),
+    (62, 400, 30, 236),
+    (432, 400, 30, 236),
+    (62, 610, 400, 28),
+    (228, 790, 34, 215),
+    (445, 620, 26, 190),
+    (228, 800, 240, 26),
+):
+    b.append(pg(q(*a), PT, 0))
+for X, Y, W_, D_ in ((92, 116, 340, 168), (92, 428, 340, 182)):
+    for i in range(8):
+        b.append(
+            pg(
+                q(X + i * W_ / 8, Y, W_ / 8, D_),
+                ("#b3c38f", "#bdcc9a")[i % 2],
+                0,
+            )
+        )
+    b.append(pg(q(X, Y, W_, D_), "none", 1))
+b.append(at_(-240, 0, drive))
+
+
+def tl(
+    cx, y, tip, head, sites
+):  # a flat guidebook label, large enough for a thumb, pointing at its building
+    w = max([len(n) * 15.6 for n, _ in sites] + [len(head) * 17.5]) + 38
+    h = 46 + 44 * len(sites)
+    x = cx - w / 2
+    up = tip[1] < y
+    e = y if up else y + h
+    k = min(max(tip[0], x + 22), x + w - 22)
+    d = 2.4 if up else -2.4
+    o = f'<path d="M{k-13:.1f} {e+d:.1f} L{tip[0]:.1f} {tip[1]:.1f} L{k+13:.1f} {e+d:.1f} Z" fill="#23262b" stroke="#fbf7ea" stroke-width="2.2" stroke-linejoin="round"/><rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" fill="#23262b" stroke="#fbf7ea" stroke-width="2.2"/><path d="M{k-11:.1f} {e:.1f} H{k+11:.1f}" stroke="#23262b" stroke-width="5"/><text x="{cx}" y="{y+31}" font-size="23" letter-spacing="2.4" text-anchor="middle" fill="#d9c48e">{head.upper()}</text>'
+    rows = [
+        f'<rect x="{x+4:.1f}" y="{y+40+44*i}" width="{w-8:.1f}" height="44" fill="#23262b"/><text x="{cx}" y="{y+70+44*i}" font-size="33" text-anchor="middle" fill="#f4eedd">{n}</text>'
+        for i, (n, _) in enumerate(sites)
+    ]
+    if len(sites) == 1:
+        o = f'<a href="{sites[0][1]}">{o}{rows[0]}</a>'
+    else:
+        o += "".join(
+            f'<a href="{u}">{t_}</a>' for (_, u), t_ in zip(sites, rows)
+        )
+    return f'<g id="b-{head.lower()}">{o}</g>'
+
+
+A = lambda u, s_: f'<a href="{u}" tabindex="-1" aria-hidden="true">{s_}</a>'
+
+
+def stage():
+    o = box(222, 988, 46, 22, 5, ST)
+    for i in range(3):
+        o = box(226, 1010 + i * 7, 38, 7, 4 - i * 1.6, ST) + o
+    return (
+        o
+        + box(222, 1004, 4, 4, 15, "#7d6855")
+        + box(264, 1004, 4, 4, 15, "#7d6855")
+    )
+
+
+def tied(x, y, a_, c="#8a6b4a"):
+    e = P(x - 7, y + 1, 5)
+    f = P(x - 9, y - 16, 2)
+    return (
+        moored(x, y, a_, rope=False, c=c)
+        + f'<path d="M{e[0]:.1f} {e[1]:.1f} L{f[0]:.1f} {f[1]:.1f}" stroke="{I}" stroke-width="1"/>'
+    )
+
+
+def westrange():  # one range from the gate to the river, a door for each staircase
+    Y0, Y1 = 60, 800
+
+    def deco(at, L):
+        if L < 100:
+            return window(at, L / 2 - 11, 34, 22, 15, 3, False, False)
+        n = int(L // 34)
+        g = (L - n * 34) / 2
+        o = ""
+        for i in range(n):
+            door = i % 4 == 2
+            for z in (9, 34):
+                if not (door and z == 9):
+                    o += window(
+                        at, g + 8 + i * 34, z, 18, 14, 3, False, False
+                    )
+            if door:
+                o += doorway(at, g + 9 + i * 34, 16, 25)
+        return o + ln([at(0, 28), at(L, 28)], 0.9, 0.5)
+
+    o = rng(6, Y0, 48, Y1 - Y0, 54, 34, "y", BR, TILE, deco, dorm=10)
+    for i in range(8):
+        n = (2, 3, 4)[i % 3]
+        o += chimney(30 - n * 4.5, Y1 - 50 - i * 92, 80, n, 28)
+    return o
+
+
+def pump(x, y):
+    o = prism(octo(x, y, 24), 0, 60, "#efe7d2") + "".join(
+        ln([(x - 20 + i, y - 20, z), (x + 20 - i, y - 20, z)], 0.6, 0.3)
+        for i, z in ((0, 14), (0, 28), (0, 42))
+    )
+    o += prism(octo(x, y, 19), 60, 72, "#8a7f72") + cap(
+        x, y, 72, 19, 20, "#8a7f72"
+    )
+    c = P(x, y - 24, 78)
+    R = 46 * S(x, y)
+    for i in range(4):
+        a_ = 0.5 + i * math.pi / 2
+        q1 = (c[0] + R * math.cos(a_), c[1] + R * math.sin(a_))
+        n = (-math.sin(a_) * R * 0.2, math.cos(a_) * R * 0.2)
+        q0 = (c[0] + R * 0.2 * math.cos(a_), c[1] + R * 0.2 * math.sin(a_))
+        o += f'<path d="M{c[0]:.1f} {c[1]:.1f} L{q1[0]:.1f} {q1[1]:.1f}" stroke="{I}" stroke-width="2"/><path d="M{q0[0]:.1f} {q0[1]:.1f} L{q1[0]:.1f} {q1[1]:.1f} l{n[0]:.1f} {n[1]:.1f} L{q0[0]+n[0]:.1f} {q0[1]+n[1]:.1f} Z" fill="#fbf7ea" stroke="{I}" stroke-width=".9"/>'
+    return o
+
+
+def reeds(x, y, bit=False):
+    a_, c_ = P(x, y)
+    return (
+        G(
+            a_ - 4,
+            c_ + 2,
+            24,
+            False,
+            gull.replace("#66757f", "#a58058")
+            .replace("#f7f4ec", "#d9c09a")
+            .replace("#56646e", "#8a6845"),
+        )
+        if bit
+        else ""
+    ) + "".join(
+        f'<path d="M{a_+i*5-22:.1f} {c_+4:.1f} q{random.randint(-3,3)} -18 {random.randint(-4,4)} {-random.randint(24,36)}" stroke="#7d8f5f" stroke-width="1.7" fill="none"/>'
+        for i in range(9)
+    )
+
+
+def statue(x, y):  # bronze, gone a little green, and not entirely respected
+    br = {"#56646e": "#4f5f4c", "#66757f": "#5d6f58", "#f7f4ec": "#8f7a4e"}
+
+    def bronze(m):
+        c = m.group(0).lower()
+        if c == I.lower():
+            return c
+        if c in br:
+            return br[c]
+        n = int(c[1:], 16)
+        R_, G_, B_ = n >> 16, n >> 8 & 255, n & 255
+        l = (R_ * 3 + G_ * 6 + B_) / 2550
+        return "#%02x%02x%02x" % (
+            int(62 + 75 * l),
+            int(58 + 62 * l),
+            int(40 + 40 * l),
+        )
+
+    o = (
+        box(x - 15, y - 12, 30, 24, 4, ST)
+        + box(x - 11, y - 9, 22, 18, 20, ST, 4)
+        + box(x - 13, y - 11, 26, 22, 3, ST, 24)
+    )
+    return o + re.sub(
+        r"#[0-9a-fA-F]{6}", bronze, bird(x, y, 45, False, gull, "", z=27)
+    )
+
+
+t = [
+    pump(-455, 930),
+    oak(1120, 1230, 34),
+    oak(-1500, 760, 36, "#93a57c"),
+    punt(72, 1088, 0.12),
+    reeds(-250, 962, True),
+    reeds(-215, 964),
+    reeds(720, 985),
+    reeds(760, 982),
+]
+t += [
+    tied(a, 1014, 1.57 + j, c)
+    for a, j, c in (
+        (196, 0.05, "#7d6248"),
+        (176, -0.04, "#8a6b4a"),
+        (156, 0.06, "#94754f"),
+        (312, 0.03, "#8a6b4a"),
+        (333, -0.05, "#7d6248"),
+    )
+]
+t += [stage(), oak(35, 945, 34), oak(498, 965, 36, "#93a57c")]
+t += [
+    A("https://tldparams.org/", at_(-525, 385, observatory)),
+    A("https://doh.strandkip.nl/", at_(-772, 735, shed)),
+]
+t.append(wall(0, 800, 8, 189))
+t.append(wall(516, 4, 8, 985))
+t += [tree(490, 700, 20), oak(482, 560, 30, "#93a57c")]
+t += [westrange(), link(54, 68, 668), screen(390, 126, 672, 447)]
+t.append(A("https://rootchanges.org/", at_(-320, 170, museum)))
+t += [
+    "".join(
+        bird(
+            300 + i * 19,
+            416 + (i % 2) * 5,
+            17,
+            False,
+            gown,
+            CAP if i == 0 else "",
+        )
+        for i in range(4)
+    ),
+    bird(128, 520, 18, True),
+    bird(390, 470, 17, False, gull, SC),
+    bird(407, 463, 17, True, gown),
+    oak(488, 385, 30),
+]
+t += [link(54, 48, 345), screen(400, 116, 345, 447)]
+t.append(A("https://antiquery.org/", at_(30, -150, library)))
+t += [
+    statue(262, 247),
+    tree(488, 190, 20),
+    tree(490, 110, 17),
+    bird(385, 175, 18, False),
+]
+t.append(wall(0, 4, 24, 8) + wall(498, 4, 26, 8))
+t.append(A("https://whybogus.org/", at_(-240, 0, front_lab)))
+t.append(at_(-240, 0, lodge))
+t += [
+    oak(-330, 210, 46),
+    oak(-250, -130, 38, "#93a57c"),
+    oak(760, 250, 44),
+    oak(700, -170, 38, "#93a57c"),
+    oak(1120, -330, 42),
+    oak(-760, -330, 44),
+]
+for name, cx, y, tip, sites in LABELS:
+    t.append(tl(cx, y, P(*tip), name, sites))
+cards = ""
+for key, name, left, y, picture, plain, italic in NOTES:
+    words = [(p, "") for p in plain] + [
+        (p, ' font-style="italic"') for p in italic
+    ]
+    w = max(len(p) * (10.6 if not i else 9.4) for p, i in words) + (
+        122 if picture else 36
+    )
+    h = max(100, 40 + 32 * len(words)) if picture or len(words) > 1 else 64
+    x = left if left > 300 else left - w
+    cards += (
+        f'<g id="c-{key}" class="card"><rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="{h}" fill="#fbf7ea" stroke="{I}" stroke-width="1.6"/>'
+        + (
+            f'<svg x="{x+10:.0f}" y="{y+h-92}" width="92" height="92" viewBox="106 6 112 112">{inner(ART/picture)}</svg>'
+            if picture
+            else ""
+        )
+    )
+    for i, (p, style) in enumerate(words):
+        cards += f'<text x="{x+(112 if picture else 18):.0f}" y="{y+h/2+8+32*(i-(len(words)-1)/2):.0f}" font-size="24"{style}>{p}</text>'
+    cards += "</g>"
+ttl = f'<svg class="title" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 180" role="img" aria-label="Bailiwick College. Extra fines nihil credimus"><svg x="34" y="26" width="112" height="146" viewBox="34 26 232 308">{arms("t")}</svg><text x="168" y="98" font-size="66">Bailiwick College</text><text x="171" y="140" font-size="29" font-style="italic">Extra fines nihil credimus</text></svg>'
+tall = f'<svg class="plan" xmlns="http://www.w3.org/2000/svg" viewBox="-85 0 890 1480" role="group" aria-label="A bird’s-eye view of Bailiwick College"><rect x="-1600" width="4200" height="{Ht}" fill="{PAP}"/>{"".join(b)}{"".join(t)}{cards}</svg>'
+
+
+def ink(svg):
+    return re.sub(r"<text(?![^>]*fill=)", '<text fill="#2b3038"', svg)
+
+
+def scheme():
+    return "".join(
+        f"#b-{k}:hover~#c-{k},#b-{k}:focus-within~#c-{k}{{opacity:1}}\n"
+        for k, *_ in NOTES
+    )
+
+
+ABOUT = "A front door for a family of web sites about the DNS: its history, its measurements and its tools."
+
+
+def page():
+    return f"""<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bailiwick College</title>
+<meta name="description" content="{ABOUT}">
+<link rel="canonical" href="{SITE}">
+<meta property="og:title" content="Bailiwick College">
+<meta property="og:description" content="{ABOUT}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{SITE}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="alternate" type="text/plain" title="For robots" href="/llms.txt">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/latin-400-normal.woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="map">
+{ink(tall)}
+<h1>{ink(ttl)}</h1>
+</main>
+</body>
+</html>
+"""
+
+
+def lost():
+    return """<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found: Bailiwick College</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="lost">
+<h1>Not found</h1>
+<p>There is no such staircase. <a href="/">Ask at the gate</a>.</p>
+</body>
+</html>
+"""
+
+
+def robots():
+    return (
+        f"""# Bailiwick College
+
+> {ABOUT}
+
+The page itself is a drawing of a college, with a link on each
+building. These are the same links.
+
+"""
+        + "".join(f"- [{b}: {n}]({u}): {w}\n" for b, n, u, w in SITES)
+        + """
+Problems and suggestions are welcome as issues or pull requests at
+https://github.com/strandkip/bailiwick.
+"""
+    )
+
+
+def main():
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else TOP / "public"
+    (out / "fonts").mkdir(parents=True, exist_ok=True)
+
+    def put(name, text):
+        (out / name).write_text(text, encoding="utf-8")
+
+    put("index.html", page())
+    put("404.html", lost())
+    put("llms.txt", robots())
+    put("style.css", (TOP / "style.css").read_text() + scheme())
+    put(
+        "favicon.svg",
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 26 308 308">{arms("f",False)}</svg>\n',
+    )
+    for f in sorted((TOP / "static").iterdir()):
+        shutil.copyfile(f, out / f.name)
+    for f in sorted((TOP / "fonts").iterdir()):
+        shutil.copyfile(f, out / "fonts" / f.name)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+{
+  "name": "bailiwick",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bailiwick College, a front door for a family of web sites about the DNS",
+  "license": "ISC",
+  "devDependencies": {
+    "wrangler": "4.169.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

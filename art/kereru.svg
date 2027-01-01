@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="106 6 112 112" width="112" height="112">
+  <!-- kereru, the DoH lookaside server: a kereru is New Zealand's wood
+       pigeon, green above and white below, and fond of berries. So the
+       gull, facing out, wears a pigeon's green hood, with a sprig of
+       berries, and looks aside. Drawn front on, in the colours of the
+       strandkip gull, but for the green. -->
+  <g id="pigeon" stroke-linejoin="round" stroke-linecap="round">
+    <!-- body and wings, front on -->
+    <path d="M146 58 C134 70 126 92 124 120 L200 120 C198 92 190 70 178 58 Z"
+          fill="#EEF3F6" stroke="#2B4459" stroke-width="2.6"/>
+    <!-- the pigeon's green breast, cut off straight above the white -->
+    <path d="M146 58 C137 66 131 77 128 91 C146 99 178 99 196 91 C193 77 187 66 178 58 Z"
+          fill="#4B8068" stroke="#28503F" stroke-width="2.2"/>
+    <path d="M143 64 C128 74 118 96 116 120 L136 120 C135 100 138 82 148 68 Z"
+          fill="#4B8068" stroke="#28503F" stroke-width="2.2"/>
+    <path d="M181 64 C196 74 206 96 208 120 L188 120 C189 100 186 82 176 68 Z"
+          fill="#4B8068" stroke="#28503F" stroke-width="2.2"/>
+    <!-- the hood -->
+    <path d="M136 53 C133 32 143 15 162 15 C181 15 191 32 188 53 C185 66 174 71 162 71 C150 71 139 66 136 53 Z"
+          fill="#4B8068" stroke="#28503F" stroke-width="2.6"/>
+    <path d="M146 26 C150 22 155 20 161 20" fill="none" stroke="#8DB8A2" stroke-width="2"/>
+    <path d="M142 51 C140 36 148 26 162 26 C176 26 184 36 182 51 C180 61 171 65 162 65 C153 65 144 61 142 51 Z"
+          fill="#EEF3F6" stroke="#28503F" stroke-width="2.2"/>
+    <!-- eyes, looking aside at the berries -->
+    <ellipse cx="153" cy="38.5" rx="5.4" ry="5" fill="#FFFFFF" stroke="#22323F" stroke-width="1.8"/>
+    <ellipse cx="171" cy="38.5" rx="5.4" ry="5" fill="#FFFFFF" stroke="#22323F" stroke-width="1.8"/>
+    <circle cx="155.8" cy="38.8" r="2.7" fill="#22323F"/>
+    <circle cx="173.8" cy="38.8" r="2.7" fill="#22323F"/>
+    <path d="M147 34 H159 M165 34 H177" stroke="#22323F" stroke-width="2.6"/>
+    <path d="M155 44 C158 42 166 42 169 44 C169 49 166 55 162 60 C158 55 155 49 155 44 Z"
+          fill="#FF7A5C" stroke="#E8593C" stroke-width="2"/>
+    <path d="M157 48 C160 49 164 49 167 48" fill="none" stroke="#E8593C" stroke-width="1.4"/>
+    <circle cx="162" cy="54" r="1.9" fill="#E8593C"/>
+    <!-- the sprig: leaves, and berries -->
+    <path d="M192 108 C194 90 198 72 206 56 M197 80 L207 78 M200 70 L193 60" fill="none" stroke="#7E5128" stroke-width="2.6"/>
+    <path d="M206 57 C200 50 200 40 206 33 C213 40 214 50 206 57 Z M196 88 C188 88 182 83 181 76 C189 75 195 80 196 88 Z"
+          fill="#8DB8A2" stroke="#28503F" stroke-width="2"/>
+    <g fill="#FF7A5C" stroke="#E8593C" stroke-width="1.8">
+      <circle cx="209" cy="79" r="5"/><circle cx="192" cy="59" r="5"/><circle cx="210" cy="66" r="5"/>
+    </g>
+    <path transform="translate(193,103) scale(-1,1)" d="M-8 0 C-2 -8 5 -8 8 -4 C10 2 6 8 -2 8 C-6 6 -8 4 -8 0 Z"
+          fill="#4B8068" stroke="#28503F" stroke-width="2.2"/>
+  </g>
+</svg>

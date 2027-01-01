@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="106 6 112 112" width="112" height="112">
+  <!-- korimako, the DNS for agents: a korimako is a bellbird, so the gull
+       is a bellhop, facing out in a pillbox hat, with a brass bell on the
+       desk. Ring, and it finds the address. Drawn front on, in the colours
+       of the strandkip gull. -->
+  <g id="bellhop" stroke-linejoin="round" stroke-linecap="round">
+    <!-- body and wings, front on -->
+    <path d="M146 58 C134 70 126 92 124 120 L200 120 C198 92 190 70 178 58 Z"
+          fill="#EEF3F6" stroke="#2B4459" stroke-width="2.6"/>
+    <path d="M143 64 C128 74 118 96 116 120 L136 120 C135 100 138 82 148 68 Z"
+          fill="#3F6079" stroke="#2B4459" stroke-width="2.2"/>
+    <path d="M181 64 C196 74 206 96 208 120 L188 120 C189 100 186 82 176 68 Z"
+          fill="#3F6079" stroke="#2B4459" stroke-width="2.2"/>
+    <!-- jacket front: two rows of brass buttons -->
+    <path d="M147 62 C140 70 137 84 136 120 H188 C187 84 184 70 177 62 C172 70 152 70 147 62 Z"
+          fill="#FF7A5C" stroke="#E8593C" stroke-width="2.4"/>
+    <g fill="#E0A63A" stroke="#9A6A12" stroke-width="1">
+      <circle cx="149" cy="76" r="2.4"/><circle cx="175" cy="76" r="2.4"/>
+      <circle cx="147" cy="87" r="2.4"/><circle cx="177" cy="87" r="2.4"/>
+    </g>
+    <!-- head -->
+    <path d="M140 52 C138 36 146 22 162 22 C178 22 186 36 184 52 C182 62 172 66 162 66 C152 66 142 62 140 52 Z"
+          fill="#EEF3F6" stroke="#2B4459" stroke-width="2.6"/>
+    <circle cx="153" cy="39" r="3.4" fill="#22323F"/>
+    <circle cx="171" cy="39" r="3.4" fill="#22323F"/>
+    <circle cx="154.2" cy="37.8" r="1.1" fill="#FFFFFF"/>
+    <circle cx="172.2" cy="37.8" r="1.1" fill="#FFFFFF"/>
+    <path d="M155 44 C158 42 166 42 169 44 C169 49 166 55 162 60 C158 55 155 49 155 44 Z"
+          fill="#FF7A5C" stroke="#E8593C" stroke-width="2"/>
+    <path d="M157 48 C160 49 164 49 167 48" fill="none" stroke="#E8593C" stroke-width="1.4"/>
+    <circle cx="162" cy="54" r="1.9" fill="#E8593C"/>
+    <!-- pillbox hat, tipped, gold braid -->
+    <g transform="rotate(8 162 24)">
+      <path d="M144 27 L146 10 C154 7 170 7 178 10 L180 27 C170 31 154 31 144 27 Z"
+            fill="#FF7A5C" stroke="#E8593C" stroke-width="2.4"/>
+      <path d="M144.5 25 C154 29 170 29 179.5 25" fill="none" stroke="#E0A63A" stroke-width="3"/>
+      <path d="M146.5 12 C154 15 170 15 177.5 12" fill="none" stroke="#E0A63A" stroke-width="2"/>
+      <circle cx="162" cy="20.5" r="2.6" fill="#E0A63A" stroke="#9A6A12" stroke-width="1"/>
+    </g>
+    <!-- the desk, and the bell on it, ringing -->
+    <rect x="112" y="111" width="100" height="10" fill="#C2895A" stroke="#7E5128" stroke-width="2.4"/>
+    <path d="M145 106 C145 95 152 89 162 89 C172 89 179 95 179 106 Z"
+          fill="#E0A63A" stroke="#9A6A12" stroke-width="2.4"/>
+    <path d="M150 102 C151 97 154 94 158 93" fill="none" stroke="#F6D27A" stroke-width="2"/>
+    <path d="M162 88 V84.5 M158.5 84 H165.5" stroke="#9A6A12" stroke-width="2.6"/>
+    <rect x="141" y="106" width="42" height="5" rx="1.5" fill="#7E5128"/>
+    <path d="M139 95 C136 98 135 102 136 105 M185 95 C188 98 189 102 188 105"
+          fill="none" stroke="#EEF3F6" stroke-width="2"/>
+  </g>
+</svg>
