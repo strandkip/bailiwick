@@ -30,7 +30,8 @@
 # calls matters. The random numbers start from fixed seeds, so the same
 # source always makes the same drawing.
 
-import math, random, re, shutil, sys
+import base64, hashlib, math, random, re, shutil, sys
+from html import escape
 from pathlib import Path
 
 TOP = Path(__file__).resolve().parent.parent
@@ -1401,9 +1402,9 @@ def tl(
     e = y if up else y + h
     k = min(max(tip[0], x + 22), x + w - 22)
     d = 2.4 if up else -2.4
-    o = f'<path d="M{k-13:.1f} {e+d:.1f} L{tip[0]:.1f} {tip[1]:.1f} L{k+13:.1f} {e+d:.1f} Z" fill="#23262b" stroke="#fbf7ea" stroke-width="2.2" stroke-linejoin="round"/><rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" fill="#23262b" stroke="#fbf7ea" stroke-width="2.2"/><path d="M{k-11:.1f} {e:.1f} H{k+11:.1f}" stroke="#23262b" stroke-width="5"/><text x="{cx}" y="{y+31}" font-size="23" letter-spacing="2.4" text-anchor="middle" fill="#d9c48e">{head.upper()}</text>'
+    o = f'<path d="M{k-13:.1f} {e+d:.1f} L{tip[0]:.1f} {tip[1]:.1f} L{k+13:.1f} {e+d:.1f} Z" fill="#23262b" stroke="#fbf7ea" stroke-width="2.2" stroke-linejoin="round"/><rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" fill="#23262b" stroke="#fbf7ea" stroke-width="2.2"/><path d="M{k-11:.1f} {e:.1f} H{k+11:.1f}" stroke="#23262b" stroke-width="5"/><text x="{cx}" y="{y+31}" font-size="23" letter-spacing="2.4" text-anchor="middle" fill="#d9c48e">{escape(head.upper())}</text>'
     rows = [
-        f'<rect x="{x+4:.1f}" y="{y+40+44*i}" width="{w-8:.1f}" height="44" fill="#23262b"/><text x="{cx}" y="{y+70+44*i}" font-size="33" text-anchor="middle" fill="#f4eedd">{n}</text>'
+        f'<rect x="{x+4:.1f}" y="{y+40+44*i}" width="{w-8:.1f}" height="44" fill="#23262b"/><text x="{cx}" y="{y+70+44*i}" font-size="33" text-anchor="middle" fill="#f4eedd">{escape(n)}</text>'
         for i, (n, _) in enumerate(sites)
     ]
     if len(sites) == 1:
@@ -1412,7 +1413,8 @@ def tl(
         o += "".join(
             f'<a href="{u}">{t_}</a>' for (_, u), t_ in zip(sites, rows)
         )
-    return f'<g id="b-{head.lower()}">{o}</g>'
+    slug = re.sub("[^a-z]+", "-", head.lower())
+    return f'<g id="b-{slug}">{o}</g>'
 
 
 A = lambda u, s_: f'<a href="{u}" tabindex="-1" aria-hidden="true">{s_}</a>'
@@ -1619,7 +1621,7 @@ for key, name, left, y, picture, plain, italic in NOTES:
         )
     )
     for i, (p, style) in enumerate(words):
-        cards += f'<text x="{x+(112 if picture else 18):.0f}" y="{y+h/2+8+32*(i-(len(words)-1)/2):.0f}" font-size="24"{style}>{p}</text>'
+        cards += f'<text x="{x+(112 if picture else 18):.0f}" y="{y+h/2+8+32*(i-(len(words)-1)/2):.0f}" font-size="24"{style}>{escape(p)}</text>'
     cards += "</g>"
 ttl = f'<svg class="title" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 180" role="img" aria-label="Bailiwick College. Extra fines nihil credimus"><svg x="34" y="26" width="112" height="146" viewBox="34 26 232 308">{arms("t")}</svg><text x="168" y="98" font-size="66">Bailiwick College</text><text x="171" y="140" font-size="29" font-style="italic">Extra fines nihil credimus</text></svg>'
 tall = f'<svg class="plan" xmlns="http://www.w3.org/2000/svg" viewBox="-85 0 890 1480" role="group" aria-label="A bird’s-eye view of Bailiwick College"><rect x="-1600" width="4200" height="{Ht}" fill="{PAP}"/>{"".join(b)}{"".join(t)}{cards}</svg>'
@@ -1629,10 +1631,23 @@ def ink(svg):
     return re.sub(r"<text(?![^>]*fill=)", '<text fill="#2b3038"', svg)
 
 
+# A phone would show a note only as it left for the site, so a note is for
+# a pointer that can rest on a label.
 def scheme():
-    return "".join(
+    return "@media (hover: hover) and (pointer: fine) {\n%s}\n" % "".join(
         f"#b-{k}:hover~#c-{k},#b-{k}:focus-within~#c-{k}{{opacity:1}}\n"
         for k, *_ in NOTES
+    )
+
+
+STYLE = (TOP / "style.css").read_text(encoding="utf-8") + scheme()
+
+
+# The policy allows the one stylesheet that is in the page, by its hash.
+def policy(text):
+    digest = hashlib.sha256(STYLE.encode()).digest()
+    return text.replace(
+        "@STYLE@", f"'sha256-{base64.b64encode(digest).decode()}'"
     )
 
 
@@ -1655,7 +1670,7 @@ def page():
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="alternate" type="text/plain" title="For robots" href="/llms.txt">
 <link rel="preload" as="font" type="font/woff2" href="/fonts/latin-400-normal.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
+<style>{STYLE}</style>
 </head>
 <body>
 <main class="map">
@@ -1713,13 +1728,15 @@ def main():
     put("index.html", page())
     put("404.html", lost())
     put("llms.txt", robots())
-    put("style.css", (TOP / "style.css").read_text() + scheme())
+    put("style.css", STYLE)
     put(
         "favicon.svg",
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 26 308 308">{arms("f",False)}</svg>\n',
     )
     for f in sorted((TOP / "static").iterdir()):
         shutil.copyfile(f, out / f.name)
+    headers = (TOP / "static/_headers").read_text(encoding="utf-8")
+    put("_headers", policy(headers))
     for f in sorted((TOP / "fonts").iterdir()):
         shutil.copyfile(f, out / "fonts" / f.name)
 

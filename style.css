@@ -21,6 +21,11 @@ text { font-family: G, Georgia, serif }
 	.map { --w: 66vh }
 	.plan { margin-top: -7vh }
 	.title { left: 0; width: min(44vw, 66vh) }
+	@supports (height: 1svh) {
+		.map { --w: 66svh }
+		.plan { margin-top: -7svh }
+		.title { width: min(44vw, 66svh) }
+	}
 }
 @media (prefers-reduced-motion: reduce) { .card { transition: none } }
 .lost { padding: 2em; text-align: center }

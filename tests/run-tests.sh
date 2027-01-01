@@ -89,10 +89,24 @@ notes()
   done
 }
 
+# The page's style is in the page, and the policy has its hash.
+policy()
+{
+  python3 - "$site" <<'END'
+import base64, hashlib, re, sys
+
+page = open(sys.argv[1] + "/index.html", encoding="utf-8").read()
+headers = open(sys.argv[1] + "/_headers", encoding="utf-8").read()
+(style,) = re.findall(r"<style>(.*?)</style>", page, re.S)
+digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+assert f"'sha256-{digest}'" in headers, "the policy has another hash"
+END
+}
+
 # The drawings are well-formed XML, and no id is used twice.
 wellformed()
 {
-  python3 - "$site" <<'END'
+  python3 - "$1" <<'END'
 import re, sys
 from xml.etree import ElementTree
 
@@ -106,6 +120,19 @@ ElementTree.parse(sys.argv[1] + "/favicon.svg")
 END
 }
 
+# Ampersands in a label and a note do not spoil the drawing.
+ampersand()
+{
+  mkdir "$dir/copy" &&
+    cp -R art fonts static tools style.css "$dir/copy" &&
+    sed -e 's/DNS in the wild/Bits \& bobs/' -e 's/"Laboratory"/"Lab \& Co"/' \
+      tools/draw >"$dir/copy/tools/draw" &&
+    "$dir/copy/tools/draw" "$dir/amp" &&
+    has 'Bits &amp; bobs' "$dir/amp/index.html" &&
+    has 'LAB &amp; CO' "$dir/amp/index.html" &&
+    wellformed "$dir/amp"
+}
+
 site=$dir/site
 check 'the site is made' tools/draw "$site"
 check 'it comes out the same again' tools/draw "$dir/again"
@@ -113,12 +140,16 @@ check 'and is the same' diff -r "$site" "$dir/again"
 check 'every site is linked, for people and for robots' links
 check 'every label has its note' notes
 check 'every file asked for is there' files
-check 'the drawings are well-formed' wellformed
+check 'the drawings are well-formed' wellformed "$site"
+check 'an ampersand in a label or a note is escaped' ampersand
 check 'no page has a script' lacks '<script| on[a-z]+=' "$site/index.html"
 check 'nothing that the policy would block' \
-  lacks '<style|[[:space:]]style=|javascript:|data:' "$site/index.html"
+  lacks '[[:space:]]style=|javascript:|data:' "$site/index.html"
 check 'the pages ask nobody else for anything' \
   lacks '(src|url\()[="]*https?:' "$site/index.html"
+check 'the policy allows the style in the page' policy
+check 'no note for a finger' has '@media (hover: hover) and (pointer: fine) {' \
+  "$site/index.html"
 check 'the headers are there' has Content-Security-Policy "$site/_headers"
 check 'the gate says Porter' has '>PORTER<' "$site/index.html"
 
